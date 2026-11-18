@@ -1,0 +1,87 @@
+erDiagram
+    CATEGORIA ||--o{ ARTICOLO : classifica
+    PRODUTTORE ||--o{ ARTICOLO : produce
+    FORNITORE ||--o{ ARTICOLO : "fornisce abitualmente"
+    FORNITORE ||--o{ ORDINE_FORNITORE : riceve
+    ORDINE_FORNITORE ||--|{ RIGA_ORDINE_FORNITORE : contiene
+    ARTICOLO ||--o{ RIGA_ORDINE_FORNITORE : "e' ordinato in"
+    ARTICOLO ||--|{ GIACENZA : "e' stoccato come"
+    UBICAZIONE ||--o{ GIACENZA : ospita
+    ARTICOLO ||--o{ MOVIMENTO_MAGAZZINO : "e' movimentato da"
+    UBICAZIONE ||--o{ MOVIMENTO_MAGAZZINO : "e' interessata da"
+
+    CATEGORIA {
+        int id PK
+        string codice UK
+        string nome
+        string descrizione
+    }
+    PRODUTTORE {
+        int id PK
+        string sigla UK
+        string nome
+    }
+    FORNITORE {
+        int id PK
+        string ragione_sociale
+        string partita_iva UK
+        string email
+        string telefono
+        string citta
+        int lead_time_giorni
+    }
+    ARTICOLO {
+        string codice PK
+        string descrizione
+        int categoria_id FK
+        int produttore_id FK
+        int fornitore_id FK
+        string unita_misura "PZ | M | CF"
+        float prezzo_acquisto
+        int scorta_minima
+        int lotto_riordino
+        string gruppo_equivalenza "articoli intercambiabili"
+        bool attivo
+    }
+    UBICAZIONE {
+        string codice PK "zona-scaffale-ripiano"
+        string zona
+        int scaffale
+        int ripiano
+        string descrizione
+    }
+    GIACENZA {
+        string articolo_codice PK, FK
+        string ubicazione_codice PK, FK
+        int quantita
+    }
+    MOVIMENTO_MAGAZZINO {
+        int id PK
+        datetime data_ora
+        string tipo "CARICO | SCARICO | RETTIFICA | TRASFERIMENTO"
+        string articolo_codice FK
+        string ubicazione_codice FK
+        int quantita "con segno"
+        string riferimento
+        string causale
+        string operatore
+        string origine "SEED | OPERATORE | AGENTE"
+    }
+    ORDINE_FORNITORE {
+        int id PK
+        string numero UK
+        int fornitore_id FK
+        date data_emissione
+        date data_consegna_prevista
+        string stato "BOZZA | INVIATO | PARZIALE | RICEVUTO | ANNULLATO"
+        string note
+        string origine "SEED | OPERATORE | AGENTE"
+    }
+    RIGA_ORDINE_FORNITORE {
+        int id PK
+        int ordine_id FK
+        string articolo_codice FK
+        int quantita_ordinata
+        int quantita_ricevuta
+        float prezzo_unitario
+    }
