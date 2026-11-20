@@ -159,7 +159,7 @@ async def _genera(db: Path) -> str:
 
 
 def main() -> None:
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(prefix="magazzino_doc_") as tmp:
         db = Path(tmp) / "doc.db"
         env = dict(os.environ, MAGAZZINO_DB=str(db))
         env.pop("MAGAZZINO_OGGI", None)

@@ -17,7 +17,7 @@ from tests.utili import copia_database
 
 class BaseTest(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
+        self._tmp = tempfile.TemporaryDirectory(prefix="magazzino_test_")
         self.addCleanup(self._tmp.cleanup)
         self.db = copia_database(Path(self._tmp.name))
         self.servizio = MagazzinoService(db_file=self.db)
