@@ -1,4 +1,5 @@
 """Supporto ai test: database di prova generato una volta con data e seme fissi."""
+import atexit
 import os
 import shutil
 import subprocess
@@ -17,6 +18,9 @@ def database_modello() -> Path:
     global _modello_db
     if _modello_db is None:
         cartella = Path(tempfile.mkdtemp(prefix="magazzino_test_"))
+        # a fine esecuzione la cartella del modello viene rimossa (ignore_errors: su Windows un file
+        # ancora in uso non deve far fallire l'uscita)
+        atexit.register(shutil.rmtree, cartella, ignore_errors=True)
         _modello_db = cartella / "modello.db"
         env = dict(os.environ, MAGAZZINO_DB=str(_modello_db))
         env.pop("MAGAZZINO_OGGI", None)
