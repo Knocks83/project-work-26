@@ -50,7 +50,8 @@ def post_json(url: str, payload: dict, intestazioni: dict | None = None, timeout
         with _apri(richiesta, timeout) as risposta:
             corpo = risposta.read().decode("utf-8")
     except urllib.error.HTTPError as e:
-        testo = e.read().decode("utf-8", errors="replace")[:600]
+        with e:   # la risposta di errore è un file aperto: va chiusa
+            testo = e.read().decode("utf-8", errors="replace")[:600]
         ripetibile = e.code in (408, 409, 425, 429) or e.code >= 500
         raise ErroreProvider(f"HTTP {e.code}: {testo}", ripetibile,
                              _attesa_richiesta(e.headers.get("Retry-After"), testo) if e.code == 429 else None) from e
