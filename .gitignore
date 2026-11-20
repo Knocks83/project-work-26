@@ -1,5 +1,7 @@
-env
-
-Appunti.md
-Traccia.pdf
-pw.docx
+__pycache__/
+*.pyc
+.venv/
+data/*.db
+logs/
+.env
+misc/
