@@ -21,7 +21,7 @@ class TestServerStdio(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         # il processo del server può tenere il file ancora per un attimo dopo la chiusura del client
         # (su Windows impedisce di cancellarlo): la pulizia della cartella temporanea tollera l'errore
-        self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self._tmp = tempfile.TemporaryDirectory(prefix="magazzino_test_", ignore_cleanup_errors=True)
         self.addCleanup(self._tmp.cleanup)
         db = copia_database(Path(self._tmp.name))
         self.parametri = StdioServerParameters(command=sys.executable, args=["-m", "mcp_server"],
