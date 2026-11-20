@@ -17,9 +17,9 @@ giacenze, scorte e ordini fornitore in linguaggio naturale.
 | Fase | Contenuto | Stato |
 |---|---|---|
 | 1 | Contesto, schema ER, base dati e dati sintetici | ✅ completata |
-| 2 | Server MCP (tool di lettura e scrittura) | ⏳ |
-| 3 | Harness agentico (ciclo, errori, conferme, log) | ⏳ |
-| 4 | Astrazione dal fornitore del modello (Ollama + secondo provider) | ⏳ |
+| 2 | Server MCP (8 tool: 5 di lettura, 3 di scrittura), test e documentazione | ✅ completata |
+| 3 | Harness agentico (ciclo, limiti, errori, conferme, log), provato con un modello simulato | ✅ completata |
+| 4 | Astrazione dal fornitore del modello: Ollama (`qwen3.5:4b`) e Groq, comando da terminale | ✅ completata |
 | 5 | Scenari di test | ⏳ |
 | 6 | Diagrammi UML | ⏳ |
 | 7 | Rapporto | ⏳ |
@@ -27,7 +27,12 @@ giacenze, scorte e ordini fornitore in linguaggio naturale.
 ## Requisiti
 
 - Python 3.10 o superiore
-- Nessuna dipendenza esterna per la fase 1 (solo libreria standard: `sqlite3`)
+- Base dati: solo libreria standard (`sqlite3`)
+- Server MCP e harness: SDK ufficiale `mcp`, `pydantic` e `jsonschema` (vedi `requirements.txt`)
+
+```bash
+pip install -r requirements.txt
+```
 
 ## Installazione ed esecuzione
 
@@ -47,19 +52,101 @@ python -m backend.verifica_dati
 
 Il percorso del database si può cambiare con la variabile d'ambiente `MAGAZZINO_DB`.
 
+### Server MCP e test
+
+```bash
+# avvia il server MCP (trasporto stdio; di solito lo avvia l'harness come processo figlio)
+python -m mcp_server
+
+# test automatici: livello servizi (scenari S1-S5, errori, scritture) ed end-to-end via stdio
+python -m unittest discover tests
+
+# rigenera la documentazione dei tool leggendola dal server in esecuzione
+python -m scripts.genera_doc_tool
+```
+
+Il server espone 8 tool; i 3 di scrittura (`crea_ordine_fornitore`, `registra_carico_merce`,
+`registra_rettifica`) sono annotati `readOnlyHint=false` e l'harness chiederà conferma prima di eseguirli.
+Documentazione completa con schemi ed esempi: [`docs/tool_mcp.md`](docs/tool_mcp.md).
+La data di riferimento per i ritardi è quella salvata nel database dal seed
+(sovrascrivibile con `MAGAZZINO_OGGI=AAAA-MM-GG`).
+
+### Harness agentico
+
+L'agente (`harness/agente.py`) esegue un ciclo modello → tool → modello. Per ogni chiamata ai tool
+controlla che il tool esista e che i parametri rispettino lo schema, chiede conferma all'operatore se il
+tool scrive (`readOnlyHint=false`), poi lo esegue sul server MCP e rimanda il risultato al modello.
+Il turno si ferma per: risposta finale, massimo di iterazioni (8), massimo di chiamate ai tool (12),
+budget di token (50 000), stessa chiamata ripetuta più di 2 volte, 3 errori di fila, errore del modello
+(dopo 3 tentativi) o server non disponibile. I limiti sono in `LimitiAgente`. Ogni passo finisce nel
+registro JSON Lines (`logs/`), con durate e token. Il modello si sceglie con un'implementazione di
+`Provider` (Ollama e Groq; il modello simulato dei test sta in `tests/`).
+
+```bash
+# modello locale con Ollama (prima: ollama pull qwen3.5:4b)
+python -m harness --provider ollama
+
+# Groq: chiave API in .env (vedi .env.example) o nella variabile GROQ_API_KEY
+python -m harness --provider groq
+
+# una sola richiesta, poi esce; --conferma si|no risponde da solo alle conferme di scrittura
+python -m harness --provider groq --conferma no "Ho 200 m di cavo 3G2,5 Cavimar?"
+```
+
+Opzioni utili: `--modello`, `--db`, `--log-dir` (registri in `logs/`), `--max-iterazioni`, `--max-token`,
+`--num-ctx` e `--pensiero si|no` (Ollama). Per le scritture il terminale chiede conferma (`s/N`).
+Ollama è interrogato con l'API nativa perché permette di impostare la finestra di contesto
+(`num_ctx`, default 8192): con quella predefinita i tool verrebbero troncati in silenzio. Gli schemi dei tool
+sono semplificati prima dell'invio (riferimenti espansi, titoli tolti) per risparmiare token.
+
+Groq nel piano gratuito ha limiti stretti (per `openai/gpt-oss-120b`: circa 8 000 token al minuto e 200 000 al giorno, vedi la pagina
+dei limiti nella console): ogni richiesta dell'agente invia circa 2 500-3 000 token, quindi un turno con più chiamate
+può dover aspettare. Quando il fornitore risponde 429 l'agente attende il tempo indicato (fino a 90 s, poi si ferma)
+e lo segnala a video. Il modello predefinito di Groq è `openai/gpt-oss-120b`.
+
 ## Struttura
 
 ```
 backend/
-  schema.sql         schema relazionale: tabelle, vincoli CHECK, viste
-  db.py              connessione e inizializzazione del database
-  catalogo.py        anagrafiche e generatore combinatorio del catalogo (388 articoli)
-  seed.py            simulazione dell'attività di magazzino e popolamento
-  verifica_dati.py   controlli di coerenza (giacenze = somma movimenti, ecc.)
+  schema.sql          schema relazionale: tabelle, vincoli CHECK, viste
+  db.py               connessione e inizializzazione del database
+  catalogo.py         anagrafiche e generatore combinatorio del catalogo (388 articoli)
+  seed.py             simulazione dell'attività di magazzino e popolamento
+  verifica_dati.py    controlli di coerenza (giacenze = somma movimenti, ecc.)
+harness/
+  agente.py           ciclo dell'agente: limiti, condizioni di stop, validazione, conferme
+  __main__.py         comando da terminale: python -m harness
+  provider.py         tipi neutri e interfaccia del fornitore di modelli
+  provider_ollama.py  fornitore Ollama (API nativa, modelli locali)
+  provider_openai.py  fornitore per API compatibili con OpenAI, con Groq già pronto
+  fornitori.py        scelta del fornitore per nome
+  schema.py           semplificazione degli schemi dei tool per il modello
+  http_json.py        POST JSON con la sola libreria standard, errori classificati
+  cliente_mcp.py      client MCP: avvia il server (stdio), elenca e chiama i tool
+  conferma.py         conferma dell'operatore prima dei tool di scrittura
+  registro.py         registro strutturato JSON Lines (passi, durate, token)
+  prompt.py           istruzioni di sistema
+mcp_server/
+  __main__.py         punto di ingresso: python -m mcp_server
+  server.py           definizione dei tool MCP, descrizioni e annotazioni
+  servizi.py          regole di business e transazioni (livello servizi)
+  modelli.py          modelli pydantic di ingresso e uscita dei tool
+tests/
+  utili.py            database di prova con data e seme fissi
+  provider_simulato.py  modello simulato a copione, per collaudare l'harness
+  test_servizi.py     test del livello servizi (scenari S1-S5, errori, scritture)
+  test_mcp_stdio.py   test end-to-end: server avviato come processo, client MCP
+  test_harness.py     test dell'agente: ciclo, limiti, errori, conferme, registro
+  test_provider.py    test dei fornitori con un server HTTP locale finto
+scripts/
+  genera_doc_tool.py  genera docs/tool_mcp.md dal server in esecuzione
 docs/
-  er_diagram.mmd     diagramma ER (sorgente Mermaid)
-  er_diagram.png     diagramma ER renderizzato
-data/                database generato (escluso da Git)
+  tool_mcp.md         documentazione dei tool (generata)
+  er_diagram.mmd      diagramma ER (sorgente Mermaid)
+  er_diagram.png      diagramma ER renderizzato
+data/                 database generato (escluso da Git)
+requirements.txt      dipendenze Python
+.env.example          modello del file .env con la chiave API (il vero .env non va nel repository)
 ```
 
 ## Base dati
