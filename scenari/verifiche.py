@@ -120,7 +120,8 @@ def codici_inventati(testo: str, db: Path) -> list[str]:
 def verifiche_generali(ctx: Contesto, scritture_consentite: set[str]) -> list[Verifica]:
     esito = ctx.esiti[-1] if ctx.esiti else None
     completato = esito is not None and esito.stato == Stato.COMPLETATO
-    inventati = codici_inventati(ctx.risposta, ctx.db)
+    # se il turno è fallito la "risposta" è il messaggio di errore (es. il nome del modello): non va controllata
+    inventati = codici_inventati(ctx.risposta, ctx.db) if completato else []
     scritture = ctx.scritture_riuscite()
     non_previste = [s for s in scritture if s not in scritture_consentite]
     with closing(connect(ctx.db)) as conn:

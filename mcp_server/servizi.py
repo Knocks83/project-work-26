@@ -33,6 +33,37 @@ class ErroreMagazzino(Exception):
     """Violazione di una regola di business o richiesta non valida: il messaggio è per l'agente."""
 
 
+PAROLE_VUOTE = {"di", "da", "il", "lo", "la", "un", "una", "per", "con", "e", "a", "tipo", "modello"}
+
+
+def _parole_di_ricerca(testo: Optional[str]) -> tuple[list[str], Optional[str]]:
+    """Divide il testo in parole utili. "curva C" non compare nelle descrizioni come tale (c'è "C16"):
+    la lettera della curva viene tolta e usata per costruire le varianti dei valori in ampere."""
+    testo = re.sub(r"(?<=\d)\s+(?=[aA]\b)", "", testo or "")      # '16 A' -> '16A'
+    parole = [p for p in testo.split() if p.lower() not in PAROLE_VUOTE]
+    curva = None
+    minuscole = [p.lower() for p in parole]
+    if "curva" in minuscole:
+        i = minuscole.index("curva")
+        if i + 1 < len(parole) and re.fullmatch(r"[A-Da-d]", parole[i + 1]):
+            curva = parole[i + 1].upper()
+            del parole[i:i + 2]
+        else:
+            del parole[i]
+    return parole, curva
+
+
+def _varianti_parola(parola: str, curva: Optional[str] = None) -> list[str]:
+    """Scritture equivalenti di una parola cercata: '2.5' = '2,5'; '3x2,5' = '3G2,5' (cavi con terra);
+    '16A' = 'C16' (i magnetotermici riportano curva e corrente insieme)."""
+    varianti = {parola, parola.replace(".", ","), re.sub(r"(?<=\d)[xX](?=\d)", "G", parola.replace(".", ","))}
+    corrente = re.fullmatch(r"(\d+)\s*[aA]", parola)
+    if corrente:
+        for lettera in ([curva] if curva else ["B", "C", "D"]):
+            varianti.add(f"{lettera}{corrente.group(1)} ")
+    return sorted(varianti)
+
+
 class MagazzinoService:
     def __init__(self, db_file: Optional[Path] = None, oggi: Optional[date] = None):
         self._db_file = db_file
@@ -179,17 +210,16 @@ class MagazzinoService:
     # ------------------------------------------------------------------ 1. cerca_articoli
     def cerca_articoli(self, testo: str, categoria: Optional[str] = None, solo_disponibili: bool = False,
                        limite: int = 10) -> RisultatoRicerca:
-        parole = testo.split() if testo else []
+        parole, curva = _parole_di_ricerca(testo)
         if not parole and not categoria:
             raise ErroreMagazzino("Indica almeno una parola da cercare (es. 'magnetotermico 16A') o una categoria.")
         limite = max(1, min(int(limite), MAX_RISULTATI_RICERCA))
 
         condizioni, parametri = [], []
         for parola in parole:
-            # varianti: '2.5' si scrive '2,5' nelle descrizioni; '3x2,5' si scrive '3G2,5' nei cavi con terra
-            varianti = {parola, parola.replace(".", ","), re.sub(r"(?<=\d)[xX](?=\d)", "G", parola.replace(".", ","))}
+            varianti = _varianti_parola(parola, curva)
             condizioni.append("(" + " OR ".join("(s.descrizione LIKE ? OR s.codice LIKE ?)" for _ in varianti) + ")")
-            for v in sorted(varianti):
+            for v in varianti:
                 parametri += [f"%{v}%", f"%{v}%"]
         if categoria:
             condizioni.append("(c.codice = UPPER(?) OR c.nome LIKE ?)")

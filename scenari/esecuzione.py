@@ -1,4 +1,5 @@
 """Esecuzione degli scenari e produzione dei risultati (registro, trascrizione, riepilogo)."""
+import asyncio
 import json
 import re
 import tempfile
@@ -139,10 +140,12 @@ def riepilogo(risultati: list[RisultatoScenario], provider: Provider, avvio: dat
 
 
 async def esegui_tutti(scenari: list[Scenario], provider: Provider, cartella: Path, limiti: LimitiAgente | None = None,
-                       su_scenario=None) -> list[RisultatoScenario]:
+                       su_scenario=None, pausa: float = 0.0) -> list[RisultatoScenario]:
     avvio = datetime.now()
     risultati = []
-    for s in scenari:
+    for i, s in enumerate(scenari):
+        if i and pausa > 0:
+            await asyncio.sleep(pausa)          # lascia svuotare la finestra dei token al minuto del fornitore
         inizio = time.monotonic()
         r = await esegui_scenario(s, provider, cartella, limiti)
         risultati.append(r)

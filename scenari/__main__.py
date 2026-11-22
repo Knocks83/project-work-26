@@ -1,7 +1,7 @@
 """Esegue gli scenari di collaudo su un fornitore di modelli reale e salva i risultati.
 
   python -m scenari --provider ollama                      tutti gli scenari con il modello locale
-  python -m scenari --provider groq --solo S01,S06,S07     solo alcuni scenari
+  python -m scenari --provider groq --solo S01,S06,S07     solo alcuni scenari (con Groq: 60 s di pausa tra uno e l'altro)
   python -m scenari --provider ollama --modello qwen3.5:4b --out risultati/prova1
 
 Per ogni scenario si ottengono: registro JSON Lines (`Sxx.jsonl`), trascrizione leggibile (`Sxx.md`) e,
@@ -29,6 +29,8 @@ def leggi_argomenti(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--modello", help="nome del modello (default del fornitore se omesso)")
     p.add_argument("--solo", help="elenco di scenari separati da virgola (es. S01,S06); default: tutti")
     p.add_argument("--out", help="cartella dei risultati (default: risultati/<data>_<provider>_<modello>)")
+    p.add_argument("--pausa", type=float, help="secondi di attesa tra uno scenario e il successivo "
+                   "(default: 60 con Groq per i limiti di token al minuto, 0 con Ollama)")
     p.add_argument("--num-ctx", type=int, default=8192, help="finestra di contesto di Ollama (default: 8192)")
     p.add_argument("--pensiero", choices=("si", "no"), help="Ollama: attiva o disattiva la modalità di ragionamento")
     return p.parse_args(argv)
@@ -65,7 +67,8 @@ async def principale(args: argparse.Namespace) -> int:
     sigla = re.sub(r"[^A-Za-z0-9.]+", "-", provider.modello).strip("-")
     cartella = Path(args.out) if args.out else Path("risultati") / f"{datetime.now():%Y%m%d-%H%M}_{provider.nome}_{sigla}"
     print(f"Scenari: {len(scelti)} · {provider.nome}/{provider.modello} · risultati in {cartella}\n")
-    risultati = await esegui_tutti(scelti, provider, cartella, LimitiAgente(), stampa_scenario)
+    pausa = args.pausa if args.pausa is not None else (60.0 if args.provider == "groq" else 0.0)
+    risultati = await esegui_tutti(scelti, provider, cartella, LimitiAgente(), stampa_scenario, pausa)
     superati = sum(r.superato for r in risultati)
     print(f"\n{superati}/{len(risultati)} scenari superati · riepilogo: {cartella / 'riepilogo.md'}")
     return 0 if superati == len(risultati) else 1

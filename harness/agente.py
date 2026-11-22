@@ -35,6 +35,7 @@ class Stato(str, Enum):
     BUDGET_TOKEN = "BUDGET_TOKEN"
     LOOP_RILEVATO = "LOOP_RILEVATO"
     TROPPI_ERRORI = "TROPPI_ERRORI"
+    RISPOSTA_INCOMPLETA = "RISPOSTA_INCOMPLETA"
     ERRORE_PROVIDER = "ERRORE_PROVIDER"
     SERVER_NON_DISPONIBILE = "SERVER_NON_DISPONIBILE"
 
@@ -47,7 +48,7 @@ class LimitiAgente:
     max_errori_consecutivi: int = 3    # errori di tool di fila prima di arrendersi
     max_token: int = 50_000            # token (ingresso + uscita) in un turno
     timeout_tool: float = 30.0         # secondi per una chiamata a un tool
-    timeout_modello: float = 120.0     # secondi per una risposta del modello
+    timeout_modello: float = 300.0     # secondi per una risposta del modello (il primo uso di un modello locale carica i pesi)
     max_caratteri_risultato: int = 6000  # oltre, il risultato di un tool viene troncato
     tentativi_provider: int = 5        # tentativi per una chiamata al modello
     attesa_retry: float = 1.0          # secondi prima del primo nuovo tentativo (raddoppia ogni volta)
@@ -160,6 +161,11 @@ class Agente:
                 if t.token_input + t.token_output > self.limiti.max_token and risposta.chiamate:
                     raise _Stop(Stato.BUDGET_TOKEN, f"superato il budget di {self.limiti.max_token} token")
                 if not risposta.chiamate:
+                    if risposta.motivo_fine == "length":
+                        raise _Stop(Stato.RISPOSTA_INCOMPLETA, "la risposta del modello si è interrotta per il limite di "
+                                    "lunghezza (finestra di contesto esaurita?)")
+                    if not risposta.testo.strip():
+                        raise _Stop(Stato.RISPOSTA_INCOMPLETA, "il modello ha risposto senza testo e senza chiamare tool")
                     return self._concludi(t, inizio, Stato.COMPLETATO, risposta.testo)
                 await self._esegui_chiamate(risposta.chiamate, t)
             raise _Stop(Stato.MAX_ITERAZIONI, f"raggiunto il massimo di {self.limiti.max_iterazioni} iterazioni")
