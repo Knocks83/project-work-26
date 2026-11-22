@@ -20,7 +20,7 @@ giacenze, scorte e ordini fornitore in linguaggio naturale.
 | 2 | Server MCP (8 tool: 5 di lettura, 3 di scrittura), test e documentazione | ✅ completata |
 | 3 | Harness agentico (ciclo, limiti, errori, conferme, log), provato con un modello simulato | ✅ completata |
 | 4 | Astrazione dal fornitore del modello: Ollama (`qwen3.5:4b`) e Groq, comando da terminale | ✅ completata |
-| 5 | Scenari di test | ⏳ |
+| 5 | 12 scenari di collaudo con verifiche automatiche e registri | ✅ lanciatore pronto, esecuzioni sui modelli reali in corso |
 | 6 | Diagrammi UML | ⏳ |
 | 7 | Rapporto | ⏳ |
 
@@ -104,6 +104,24 @@ dei limiti nella console): ogni richiesta dell'agente invia circa 2 500-3 000 to
 può dover aspettare. Quando il fornitore risponde 429 l'agente attende il tempo indicato (fino a 90 s, poi si ferma)
 e lo segnala a video. Il modello predefinito di Groq è `openai/gpt-oss-120b`.
 
+## Scenari di collaudo
+
+12 scenari (`scenari/definizioni.py`): 6 di sola lettura, 2 di riordino (conferma data e negata), carico merce,
+carico rifiutato dal server, rettifica, richiesta ambigua e richiesta fuori ambito. Ogni scenario parte da un database nuovo
+(data di riferimento 6 novembre 2026) e viene giudicato da verifiche oggettive: fatti nella risposta, stato del database,
+assenza di codici inventati, nessuna scrittura non prevista, giacenze coerenti con i movimenti.
+
+```bash
+python -m scenari --provider ollama                       # tutti gli scenari
+python -m scenari --provider groq --solo S01,S06,S07      # solo alcuni
+python -m scenari --provider ollama --out risultati/prova1
+```
+
+Per ogni scenario si ottengono `Sxx.jsonl` (registro completo con token e durate), `Sxx.md` (trascrizione leggibile con le verifiche)
+e, alla fine, `riepilogo.md` e `riepilogo.json`. Le conferme alle scritture sono automatiche e previste dallo scenario.
+I test in `tests/test_scenari.py` verificano le verifiche stesse: un agente ideale a copione supera tutti i 12 scenari e
+i comportamenti sbagliati noti vengono bocciati.
+
 ## Struttura
 
 ```
@@ -138,6 +156,13 @@ tests/
   test_mcp_stdio.py   test end-to-end: server avviato come processo, client MCP
   test_harness.py     test dell'agente: ciclo, limiti, errori, conferme, registro
   test_provider.py    test dei fornitori con un server HTTP locale finto
+  test_scenari.py     test del lanciatore: agente ideale e comportamenti sbagliati
+scenari/
+  definizioni.py      i 12 scenari: richieste, conferme previste, verifiche
+  verifiche.py        controlli generali e strumenti di verifica (numeri, date, codici, impronta del database)
+  ambiente.py         database di riferimento e copia per scenario
+  esecuzione.py       esecuzione, trascrizioni e riepilogo
+  __main__.py         comando da terminale: python -m scenari
 scripts/
   genera_doc_tool.py  genera docs/tool_mcp.md dal server in esecuzione
 docs/
