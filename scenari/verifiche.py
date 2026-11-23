@@ -36,7 +36,7 @@ class Contesto:
 
     @property
     def risposta(self) -> str:
-        return self.esiti[-1].testo if self.esiti else ""
+        return normalizza(self.esiti[-1].testo) if self.esiti else ""
 
     def sql(self, query: str, params: tuple = ()) -> list[sqlite3.Row]:
         with closing(connect(self.db)) as conn:
@@ -79,20 +79,30 @@ def impronta_database(db: Path) -> dict:
 
 def contiene_numero(testo: str, numero: int) -> bool:
     """Il numero compare come numero intero a sé (150, non 1500 né 2150)."""
-    return re.search(rf"(?<![\d.,]){numero}(?![\d])(?!\.\d{{3}})", testo) is not None
+    return re.search(rf"(?<![\d.,]){numero}(?![\d])(?!\.\d{{3}})", normalizza(testo)) is not None
 
 
 def contiene_data(testo: str, anno: int, mese: int, giorno: int) -> bool:
     forme = [f"{anno}-{mese:02d}-{giorno:02d}", f"{giorno:02d}/{mese:02d}/{anno}", f"{giorno}/{mese}/{anno}",
              f"{giorno:02d}-{mese:02d}-{anno}", f"{giorno}/{mese}", f"{giorno:02d}/{mese:02d}",
              f"{giorno} {MESI[mese - 1]}", f"{giorno:02d} {MESI[mese - 1]}"]
-    minuscolo = testo.lower()
+    minuscolo = normalizza(testo).lower()
     return any(f in minuscolo for f in forme)
 
 
 def contiene_uno_di(testo: str, *alternative: str) -> bool:
-    minuscolo = testo.lower()
+    minuscolo = normalizza(testo).lower()
     return any(a.lower() in minuscolo for a in alternative)
+
+
+_TRATTINI = dict.fromkeys(map(ord, "\u2010\u2011\u2012\u2013\u2014\u2212"), "-")
+_SPAZI = dict.fromkeys(map(ord, "\u00a0\u2007\u2009\u200a\u202f"), " ")
+
+
+def normalizza(testo: str) -> str:
+    """Rende il testo del modello confrontabile: i modelli scrivono spesso trattini e spazi tipografici
+    (trattino non divisibile, spazio stretto) che non cambiano il significato ma rompono i confronti."""
+    return testo.translate(_TRATTINI).translate(_SPAZI)
 
 
 def codici_inventati(testo: str, db: Path) -> list[str]:
@@ -106,7 +116,7 @@ def codici_inventati(testo: str, db: Path) -> list[str]:
         noti |= {r[0] for r in conn.execute("SELECT numero FROM ordine_fornitore")}
         noti |= {r[0] for r in conn.execute("SELECT codice FROM ubicazione")}
     inventati = []
-    for c in sorted(set(_CODICE.findall(testo.upper()))):
+    for c in sorted(set(_CODICE.findall(normalizza(testo).upper()))):
         if not re.search(r"[A-Z]", c) or c in noti:
             continue
         if any(n.startswith(c + "-") for n in noti):

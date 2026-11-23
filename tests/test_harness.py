@@ -115,6 +115,16 @@ class TestErroriDeiTool(BaseHarness):
         self.assertEqual([e["tipo"] for e in self.registro.di_tipo("tool_non_valido")], ["tool_non_valido"])
         self.assertEqual(self.registro.di_tipo("risultato_tool")[0]["esito"], "parametri_non_validi")
 
+    async def test_parametro_sconosciuto_viene_rifiutato_e_non_ignorato(self):
+        # caso reale: il modello passava "codice" a un tool che non lo prevede e il server lo ignorava
+        ag = await self.agente([chiama("articoli_sotto_scorta", codice="MT-1PN-C16-VLT"), testo("Uso il parametro giusto.")])
+        await ag.esegui("Quanto riordino?")
+        msg = self.messaggi_tool(ag)[0]
+        self.assertTrue(msg.errore)
+        self.assertIn("parametro non previsto: codice", msg.testo)
+        self.assertIn("codice_articolo", msg.testo)             # elenca quelli validi
+        self.assertEqual(self.registro.di_tipo("risultato_tool")[0]["esito"], "parametri_non_validi")
+
     async def test_errore_di_business_arriva_al_modello_che_si_corregge(self):
         ag = await self.agente([
             chiama("verifica_giacenza", codice_articolo="MT-1PN-C16"),            # codice incompleto
@@ -244,6 +254,26 @@ class TestCondizioniDiStop(BaseHarness):
         esito = await ag.esegui("Verifica")
         self.assertEqual(esito.stato, Stato.BUDGET_TOKEN)
         self.assertEqual(esito.chiamate_tool, 0)    # il tool non viene eseguito oltre il budget
+
+    async def test_risposta_troncata_per_lunghezza_non_e_completata(self):
+        # caso reale: finestra di contesto piena, il modello restituisce testo vuoto con motivo "length"
+        troncata = RispostaModello(testo="", token_input=6900, token_output=1292, motivo_fine="length")
+        ag = await self.agente([troncata])
+        esito = await ag.esegui("Verifica")
+        self.assertEqual(esito.stato, Stato.RISPOSTA_INCOMPLETA)
+        self.assertFalse(esito.completato)
+        self.assertIn("lunghezza", esito.testo)
+
+    async def test_risposta_vuota_senza_tool_non_e_completata(self):
+        ag = await self.agente([testo("   ")])
+        esito = await ag.esegui("Verifica")
+        self.assertEqual(esito.stato, Stato.RISPOSTA_INCOMPLETA)
+
+    async def test_il_testo_troncato_viene_conservato_nel_messaggio_di_stop(self):
+        troncata = RispostaModello(testo="Ho trovato che", token_input=10, token_output=10, motivo_fine="length")
+        esito = await (await self.agente([troncata])).esegui("Verifica")
+        self.assertEqual(esito.stato, Stato.RISPOSTA_INCOMPLETA)
+        self.assertIn("Ho trovato che", esito.testo)
 
     async def test_dopo_uno_stop_la_conversazione_resta_coerente(self):
         # il modello chiede due tool insieme e il turno si ferma alla prima: ogni chiamata ha comunque un esito

@@ -17,7 +17,7 @@ from harness.agente import LimitiAgente
 from scenari.__main__ import leggi_argomenti, principale
 from scenari.definizioni import SCENARI
 from scenari.esecuzione import esegui_scenario, esegui_tutti
-from scenari.verifiche import codici_inventati, contiene_data, contiene_numero
+from scenari.verifiche import codici_inventati, contiene_data, contiene_numero, normalizza
 from tests.provider_simulato import ProviderSimulato, chiama, testo
 from tests.utili import copia_database
 
@@ -84,6 +84,13 @@ class TestAgenteIdeale(BaseScenari):
                 self.assertEqual(self.fallite(r), [], s.id)
                 self.assertTrue(r.superato)
 
+    async def test_risposta_con_caratteri_tipografici_supera_le_verifiche(self):
+        r = await self.esegui("S03", [chiama("verifica_giacenza", codice_articolo="ID-2P-40-030-A-VLT"),
+                                      chiama("trova_alternative", codice_articolo="ID-2P-40-030-A-VLT"),
+                                      testo("ID\u20112P\u201140\u2011030\u2011A\u2011VLT è esaurito, come l'equivalente. "
+                                            "In arrivo 12\u202fpezzi con OF\u20112026\u20110179 il 9\u202fnovembre 2026.")])
+        self.assertEqual(self.fallite(r), [])
+
 
 class TestComportamentiSbagliati(BaseScenari):
     async def test_numero_sbagliato_nella_risposta(self):
@@ -144,6 +151,11 @@ class TestStrumentiDiVerifica(unittest.TestCase):
             self.assertTrue(contiene_data(forma, 2026, 11, 9), forma)
         self.assertFalse(contiene_data("il 10 novembre", 2026, 11, 9))
 
+    def test_testo_con_trattini_e_spazi_tipografici(self):
+        # caso reale (Groq): "LED\u2011E14\u20116W" con trattini non divisibili e "9\u202fnovembre"
+        self.assertEqual(normalizza("LED\u2011E14\u20116W"), "LED-E14-6W")
+        self.assertTrue(contiene_data("il 9\u202fnovembre 2026", 2026, 11, 9))
+
     def test_codici_inventati(self):
         with tempfile.TemporaryDirectory(prefix="magazzino_test_", ignore_cleanup_errors=True) as d:
             db = copia_database(Path(d))
@@ -183,6 +195,20 @@ class TestLanciatore(BaseScenari):
         r1 = await self.esegui("S06", COPIONI_IDEALI["S06"])
         r2 = await self.esegui("S06", COPIONI_IDEALI["S06"])   # se il db fosse condiviso, il numero sarebbe 0183 e fallirebbe
         self.assertTrue(r1.superato and r2.superato)
+
+    async def test_la_pausa_tra_scenari_non_precede_il_primo(self):
+        from unittest import mock
+        provider = ProviderSimulato(COPIONI_IDEALI["S01"] + COPIONI_IDEALI["S07"] + COPIONI_IDEALI["S12"])
+        with mock.patch("scenari.esecuzione.asyncio.sleep", new=mock.AsyncMock()) as sonno:
+            await esegui_tutti([scenario("S01"), scenario("S07"), scenario("S12")], provider, self.cartella / "p",
+                               LimitiAgente(attesa_retry=0.0), pausa=45)
+        self.assertEqual([c.args for c in sonno.call_args_list], [(45,), (45,)])
+
+    async def test_il_nome_del_modello_nel_messaggio_di_errore_non_e_un_codice_inventato(self):
+        from harness.provider import ErroreProvider
+        r = await self.esegui("S01", [ErroreProvider("HTTP 429 per il modello GPT-OSS-120B", ripetibile=False)])
+        self.assertNotIn("Nessun codice inventato nella risposta", self.fallite(r))
+        self.assertIn("Il turno si conclude con una risposta", self.fallite(r))
 
     async def test_scenario_sconosciuto(self):
         self.assertEqual(await principale(leggi_argomenti(["--solo", "S99"])), 2)

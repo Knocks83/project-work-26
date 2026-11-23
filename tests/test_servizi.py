@@ -57,6 +57,50 @@ class TestLettura(BaseTest):
         self.assertEqual(a, {"FG16OR16-3G2.5-CVM", "FG16OR16-3G2.5-FLN"})
         self.assertEqual(a, b)
 
+    def test_cerca_articoli_capisce_curva_e_ampere(self):
+        # caso reale: "16A curva C" non trovava nulla perché la descrizione dice "C16"
+        for domanda in ("magnetotermico 1P+N 16A curva C Voltaris", "magnetotermico 1P+N 16 A curva C Voltaris"):
+            codici = [a.codice for a in self.servizio.cerca_articoli(domanda).articoli]
+            self.assertIn("MT-1PN-C16-VLT", codici, domanda)
+            self.assertFalse([c for c in codici if "B16" in c or "D16" in c], domanda)
+
+    def test_cerca_articoli_senza_curva_propone_tutte_le_curve(self):
+        codici = {a.codice for a in self.servizio.cerca_articoli("magnetotermico 1P+N 16A Voltaris").articoli}
+        self.assertTrue({"MT-1PN-B16-VLT", "MT-1PN-C16-VLT"} <= codici)
+
+    def test_cerca_articoli_ignora_parole_vuote(self):
+        self.assertEqual(self.servizio.cerca_articoli("tipo magnetotermico").totale_trovati,
+                         self.servizio.cerca_articoli("magnetotermico").totale_trovati)
+        with self.assertRaises(ErroreMagazzino):
+            self.servizio.cerca_articoli("curva")
+
+    def test_verifica_giacenza_da_fornitore_e_quantita_suggerita(self):
+        g = self.servizio.verifica_giacenza("MT-1PN-C16-VLT")        # esaurito: scorta minima 14, lotto 6
+        self.assertEqual((g.giacenza_totale, g.lotto_riordino, g.quantita_suggerita), (0, 6, 30))
+        self.assertIn("Tirrenica", g.fornitore_abituale)
+        # coincide con quanto consiglia l'elenco sotto scorta
+        elenco = self.servizio.articoli_sotto_scorta(codice_articolo="MT-1PN-C16-VLT")
+        self.assertEqual(elenco.per_fornitore[0].articoli[0].quantita_suggerita, g.quantita_suggerita)
+
+    def test_verifica_giacenza_senza_suggerimento_se_la_scorta_basta(self):
+        g = self.servizio.verifica_giacenza("FG16OR16-3G2.5-CVM")
+        self.assertIsNone(g.quantita_suggerita)
+        self.assertTrue(g.fornitore_abituale)
+
+    def test_verifica_giacenza_senza_suggerimento_se_la_merce_in_arrivo_copre(self):
+        g = self.servizio.verifica_giacenza("ID-2P-40-030-A-VLT")    # esaurito ma 12 pezzi in arrivo
+        self.assertEqual(g.in_arrivo_totale, 12)
+        coperto = g.giacenza_totale + g.in_arrivo_totale >= g.scorta_minima
+        self.assertEqual(g.quantita_suggerita is None, coperto)
+
+    def test_sotto_scorta_per_un_solo_articolo(self):
+        r = self.servizio.articoli_sotto_scorta(codice_articolo="MT-1PN-C16-VLT")
+        self.assertEqual(r.totale_articoli, 1)
+        self.assertEqual(r.per_fornitore[0].articoli[0].codice, "MT-1PN-C16-VLT")
+        self.assertEqual(self.servizio.articoli_sotto_scorta(codice_articolo="FG16OR16-3G2.5-CVM").totale_articoli, 0)
+        with self.assertRaises(ErroreMagazzino):
+            self.servizio.articoli_sotto_scorta(codice_articolo="NON-ESISTE")
+
     def test_cerca_articoli_senza_risultati_suggerisce(self):
         r = self.servizio.cerca_articoli("idraulico rubinetto")
         self.assertEqual(r.totale_trovati, 0)

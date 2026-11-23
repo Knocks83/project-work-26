@@ -78,7 +78,7 @@ controlla che il tool esista e che i parametri rispettino lo schema, chiede conf
 tool scrive (`readOnlyHint=false`), poi lo esegue sul server MCP e rimanda il risultato al modello.
 Il turno si ferma per: risposta finale, massimo di iterazioni (8), massimo di chiamate ai tool (12),
 budget di token (50 000), stessa chiamata ripetuta più di 2 volte, 3 errori di fila, errore del modello
-(dopo 3 tentativi) o server non disponibile. I limiti sono in `LimitiAgente`. Ogni passo finisce nel
+(dopo 5 tentativi), risposta incompleta (vuota o interrotta per lunghezza, tipicamente contesto esaurito) o server non disponibile. I limiti sono in `LimitiAgente`. Ogni passo finisce nel
 registro JSON Lines (`logs/`), con durate e token. Il modello si sceglie con un'implementazione di
 `Provider` (Ollama e Groq; il modello simulato dei test sta in `tests/`).
 
@@ -113,7 +113,7 @@ assenza di codici inventati, nessuna scrittura non prevista, giacenze coerenti c
 
 ```bash
 python -m scenari --provider ollama                       # tutti gli scenari
-python -m scenari --provider groq --solo S01,S06,S07      # solo alcuni
+python -m scenari --provider groq --solo S01,S06,S07      # solo alcuni (con Groq 60 s di pausa tra scenari, `--pausa` per cambiarla)
 python -m scenari --provider ollama --out risultati/prova1
 ```
 
