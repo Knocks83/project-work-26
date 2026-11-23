@@ -53,6 +53,13 @@ def _parole_di_ricerca(testo: Optional[str]) -> tuple[list[str], Optional[str]]:
     return parole, curva
 
 
+def _quantita_suggerita(giacenza: int, in_arrivo: int, scorta_minima: int, lotto: int) -> int:
+    """Quantità che riporta la posizione (giacenza + in arrivo) a circa il doppio della scorta minima,
+    arrotondata per eccesso a un multiplo del lotto di riordino."""
+    necessario = 2 * scorta_minima - (giacenza + in_arrivo)
+    return max(1, math.ceil(max(necessario, 1) / lotto)) * lotto
+
+
 def _varianti_parola(parola: str, curva: Optional[str] = None) -> list[str]:
     """Scritture equivalenti di una parola cercata: '2.5' = '2,5'; '3x2,5' = '3G2,5' (cavi con terra);
     '16A' = 'C16' (i magnetotermici riportano curva e corrente insieme)."""
@@ -264,12 +271,17 @@ class MagazzinoService:
             if quantita_richiesta is not None:
                 mancante = max(0, quantita_richiesta - totale)
                 richiesta = Disponibilita(quantita_richiesta=quantita_richiesta, disponibile=mancante == 0, mancante=mancante)
+            in_arrivo = sum(a.quantita_residua for a in arrivi)
+            fornitore = conn.execute("SELECT ragione_sociale FROM fornitore WHERE id = ?", (art["fornitore_id"],)).fetchone()[0]
             return Giacenza(
                 codice=codice, descrizione=art["descrizione"], unita_misura=art["unita_misura"],
                 giacenza_totale=totale,
                 ubicazioni=[UbicazioneGiacenza(ubicazione=u["ubicazione_codice"], quantita=u["quantita"]) for u in ubicazioni],
                 scorta_minima=art["scorta_minima"], stato_scorta=self._stato_scorta(conn, codice),
-                in_arrivo_totale=sum(a.quantita_residua for a in arrivi), ordini_in_arrivo=arrivi, richiesta=richiesta)
+                in_arrivo_totale=in_arrivo, ordini_in_arrivo=arrivi, richiesta=richiesta,
+                fornitore_abituale=fornitore, lotto_riordino=art["lotto_riordino"],
+                quantita_suggerita=(_quantita_suggerita(totale, in_arrivo, art["scorta_minima"], art["lotto_riordino"])
+                                    if totale + in_arrivo < art["scorta_minima"] else None))
 
     # ------------------------------------------------------------------ 3. trova_alternative
     def trova_alternative(self, codice_articolo: str, quantita: Optional[int] = None) -> RisultatoAlternative:
@@ -306,11 +318,15 @@ class MagazzinoService:
 
     # ------------------------------------------------------------------ 4. articoli_sotto_scorta
     def articoli_sotto_scorta(self, fornitore: Optional[str] = None, categoria: Optional[str] = None,
-                              includi_coperti_da_ordini: bool = False) -> RiepilogoSottoScorta:
+                              includi_coperti_da_ordini: bool = False,
+                              codice_articolo: Optional[str] = None) -> RiepilogoSottoScorta:
         condizioni, parametri = ["s.giacenza < s.scorta_minima"], []
         if not includi_coperti_da_ordini:
             condizioni.append("s.giacenza + s.in_arrivo < s.scorta_minima")
         with self._lettura() as conn:
+            if codice_articolo:
+                condizioni.append("s.codice = ?")
+                parametri.append(self._articolo(conn, codice_articolo)["codice"])
             if fornitore:
                 condizioni.append("a.fornitore_id = ?")
                 parametri.append(self._fornitore(conn, fornitore)["id"])
@@ -325,9 +341,7 @@ class MagazzinoService:
 
         gruppi: dict[str, GruppoFornitore] = {}
         for r in righe:
-            posizione = r["giacenza"] + r["in_arrivo"]
-            necessario = 2 * r["scorta_minima"] - posizione
-            suggerita = max(1, math.ceil(max(necessario, 1) / r["lotto_riordino"])) * r["lotto_riordino"]
+            suggerita = _quantita_suggerita(r["giacenza"], r["in_arrivo"], r["scorta_minima"], r["lotto_riordino"])
             gruppo = gruppi.setdefault(r["ragione_sociale"], GruppoFornitore(
                 fornitore=r["ragione_sociale"], lead_time_giorni=r["lead_time_giorni"], articoli=[]))
             gruppo.articoli.append(ArticoloDaRiordinare(

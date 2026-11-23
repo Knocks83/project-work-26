@@ -73,6 +73,11 @@ class Giacenza(BaseModel):
     stato_scorta: StatoScorta
     in_arrivo_totale: int = Field(description="Somma delle quantità residue sugli ordini inviati o parziali.")
     ordini_in_arrivo: list[OrdineInArrivo]
+    fornitore_abituale: str = Field(description="Fornitore da cui l'articolo si riordina di norma.")
+    lotto_riordino: int = Field(description="L'articolo si ordina solo in multipli di questa quantità.")
+    quantita_suggerita: Optional[int] = Field(
+        default=None, description="Quantità di riordino consigliata (multiplo del lotto). Presente solo se l'articolo è "
+                                  "sotto scorta anche contando la merce già in arrivo.")
     richiesta: Optional[Disponibilita] = Field(default=None, description="Presente solo se è stata indicata una quantità.")
 
 

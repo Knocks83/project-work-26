@@ -65,7 +65,8 @@ def crea_server(servizio: Optional[MagazzinoService] = None) -> MCPServer:
         name="verifica_giacenza", title="Verifica giacenza",
         description=("Mostra la disponibilità di un articolo: giacenza totale, ubicazioni a scaffale, scorta minima, "
                      "stato della scorta e ordini ai fornitori in arrivo (con data prevista e ritardo). "
-                     "Se si indica la quantità richiesta dice anche se è coperta e quanto manca."),
+                     "Indica anche il fornitore abituale e, se l'articolo è sotto scorta, la quantità di riordino "
+                     "suggerita. Se si indica la quantità richiesta dice anche se è coperta e quanto manca."),
         annotations=ToolAnnotations(title="Verifica giacenza", **lettura))
     @_gestisci_errori
     def verifica_giacenza(
@@ -91,15 +92,17 @@ def crea_server(servizio: Optional[MagazzinoService] = None) -> MCPServer:
         name="articoli_sotto_scorta", title="Articoli sotto scorta",
         description=("Elenca gli articoli con giacenza sotto la scorta minima, raggruppati per fornitore abituale, con la "
                      "quantità di riordino suggerita (multiplo del lotto d'acquisto). Per impostazione predefinita esclude "
-                     "gli articoli già coperti da ordini in arrivo. Serve a preparare i riordini."),
+                     "gli articoli già coperti da ordini in arrivo. Serve a preparare i riordini. Senza filtri l'elenco è lungo: "
+                     "per un solo articolo usa codice_articolo o verifica_giacenza."),
         annotations=ToolAnnotations(title="Articoli sotto scorta", **lettura))
     @_gestisci_errori
     def articoli_sotto_scorta(
         fornitore: Annotated[Optional[str], Field(description="Filtro opzionale: nome, anche parziale, del fornitore (es. 'Tirrenica').")] = None,
         categoria: Annotated[Optional[str], Field(description="Filtro opzionale: codice o nome della categoria.")] = None,
         includi_coperti_da_ordini: Annotated[bool, Field(description="Se true, include anche gli articoli sotto scorta per cui è già in arrivo merce sufficiente.")] = False,
+        codice_articolo: Annotated[Optional[str], Field(description="Filtro opzionale: codice esatto di un solo articolo (es. 'MT-1PN-C16-VLT').")] = None,
     ) -> RiepilogoSottoScorta:
-        return servizio.articoli_sotto_scorta(fornitore, categoria, includi_coperti_da_ordini)
+        return servizio.articoli_sotto_scorta(fornitore, categoria, includi_coperti_da_ordini, codice_articolo)
 
     @server.tool(
         name="ordini_fornitore_aperti", title="Ordini fornitore aperti",
@@ -119,7 +122,7 @@ def crea_server(servizio: Optional[MagazzinoService] = None) -> MCPServer:
         name="crea_ordine_fornitore", title="Crea ordine fornitore",
         description=("SCRIVE SUI DATI. Crea un ordine di acquisto a un fornitore. Ogni articolo deve essere fornito da quel "
                      "fornitore e la quantità deve essere un multiplo del lotto di riordino. La consegna prevista è calcolata "
-                     "dal lead time del fornitore. Usa articoli_sotto_scorta per le quantità suggerite."),
+                     "dal lead time del fornitore. La quantità suggerita la dà verifica_giacenza (un articolo) o articoli_sotto_scorta (elenco)."),
         annotations=ToolAnnotations(title="Crea ordine fornitore", readOnlyHint=False, destructiveHint=False,
                                     idempotentHint=False, openWorldHint=False))
     @_gestisci_errori
