@@ -327,6 +327,11 @@ class Agente:
             return f"gli argomenti non sono JSON valido ({chiamata.argomenti[:80]!r})"
         if not isinstance(chiamata.argomenti, dict):
             return "gli argomenti devono essere un oggetto"
+        previsti = list((self._tool[chiamata.nome].schema_input or {}).get("properties", {}))
+        sconosciuti = [k for k in chiamata.argomenti if k not in previsti]
+        if sconosciuti:     # il server li ignorerebbe in silenzio e il modello crederebbe di aver filtrato
+            return (f"parametro non previsto: {', '.join(sconosciuti)}; "
+                    f"parametri validi: {', '.join(previsti) or 'nessuno'}")
         errori = sorted(self._validatori[chiamata.nome].iter_errors(chiamata.argomenti),
                         key=lambda e: list(e.absolute_path))
         if not errori:
