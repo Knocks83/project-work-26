@@ -89,7 +89,7 @@ Risposta:
 
 ## `verifica_giacenza`
 
-**Verifica giacenza.** Mostra la disponibilità di un articolo: giacenza totale, ubicazioni a scaffale, scorta minima, stato della scorta e ordini ai fornitori in arrivo (con data prevista e ritardo). Se si indica la quantità richiesta dice anche se è coperta e quanto manca.
+**Verifica giacenza.** Mostra la disponibilità di un articolo: giacenza totale, ubicazioni a scaffale, scorta minima, stato della scorta e ordini ai fornitori in arrivo (con data prevista e ritardo). Indica anche il fornitore abituale e, se l'articolo è sotto scorta, la quantità di riordino suggerita. Se si indica la quantità richiesta dice anche se è coperta e quanto manca.
 
 **Annotazioni MCP:** `readOnlyHint=true`, `destructiveHint=false`, `idempotentHint=true`
 
@@ -115,6 +115,9 @@ Risposta:
 | `stato_scorta` | OK | SOTTO_SCORTA | ESAURITO |  |
 | `in_arrivo_totale` | integer | Somma delle quantità residue sugli ordini inviati o parziali. |
 | `ordini_in_arrivo` | lista di {numero: string, fornitore: string, stato: BOZZA | INVIATO | PARZIALE | RICEVUTO | ANNULLATO, quantita_residua: integer, data_consegna_prevista: string, in_ritardo: boolean} |  |
+| `fornitore_abituale` | string | Fornitore da cui l'articolo si riordina di norma. |
+| `lotto_riordino` | integer | L'articolo si ordina solo in multipli di questa quantità. |
+| `quantita_suggerita` | integer | Quantità di riordino consigliata (multiplo del lotto). Presente solo se l'articolo è sotto scorta anche contando la merce già in arrivo. |
 | `richiesta` | {quantita_richiesta: integer, disponibile: boolean, mancante: integer} | Presente solo se è stata indicata una quantità. |
 
 **Esempio di invocazione**
@@ -147,6 +150,9 @@ Risposta:
   "stato_scorta": "OK",
   "in_arrivo_totale": 0,
   "ordini_in_arrivo": [],
+  "fornitore_abituale": "Cavi & Conduttori Mediterraneo S.r.l.",
+  "lotto_riordino": 100,
+  "quantita_suggerita": null,
   "richiesta": {
     "quantita_richiesta": 200,
     "disponibile": false,
@@ -214,7 +220,7 @@ Risposta:
 
 ## `articoli_sotto_scorta`
 
-**Articoli sotto scorta.** Elenca gli articoli con giacenza sotto la scorta minima, raggruppati per fornitore abituale, con la quantità di riordino suggerita (multiplo del lotto d'acquisto). Per impostazione predefinita esclude gli articoli già coperti da ordini in arrivo. Serve a preparare i riordini.
+**Articoli sotto scorta.** Elenca gli articoli con giacenza sotto la scorta minima, raggruppati per fornitore abituale, con la quantità di riordino suggerita (multiplo del lotto d'acquisto). Per impostazione predefinita esclude gli articoli già coperti da ordini in arrivo. Serve a preparare i riordini. Senza filtri l'elenco è lungo: per un solo articolo usa codice_articolo o verifica_giacenza.
 
 **Annotazioni MCP:** `readOnlyHint=true`, `destructiveHint=false`, `idempotentHint=true`
 
@@ -227,6 +233,7 @@ Risposta:
 | `fornitore` | string | no | Filtro opzionale: nome, anche parziale, del fornitore (es. 'Tirrenica'). |
 | `categoria` | string | no | Filtro opzionale: codice o nome della categoria. |
 | `includi_coperti_da_ordini` | boolean | no | Se true, include anche gli articoli sotto scorta per cui è già in arrivo merce sufficiente. |
+| `codice_articolo` | string | no | Filtro opzionale: codice esatto di un solo articolo (es. 'MT-1PN-C16-VLT'). |
 
 **Uscita** (oggetto JSON strutturato)
 
@@ -349,7 +356,7 @@ Risposta:
 
 ## `crea_ordine_fornitore`
 
-**Crea ordine fornitore.** SCRIVE SUI DATI. Crea un ordine di acquisto a un fornitore. Ogni articolo deve essere fornito da quel fornitore e la quantità deve essere un multiplo del lotto di riordino. La consegna prevista è calcolata dal lead time del fornitore. Usa articoli_sotto_scorta per le quantità suggerite.
+**Crea ordine fornitore.** SCRIVE SUI DATI. Crea un ordine di acquisto a un fornitore. Ogni articolo deve essere fornito da quel fornitore e la quantità deve essere un multiplo del lotto di riordino. La consegna prevista è calcolata dal lead time del fornitore. La quantità suggerita la dà verifica_giacenza (un articolo) o articoli_sotto_scorta (elenco).
 
 **Annotazioni MCP:** `readOnlyHint=false`, `destructiveHint=false`, `idempotentHint=false`
 
