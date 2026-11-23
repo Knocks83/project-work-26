@@ -1,0 +1,25 @@
+flowchart LR
+    op(["Operatore<br/>di magazzino"])
+    ag(["Agente AI<br/>(attore di supporto)"])
+    llm[("Fornitore del modello<br/>Ollama / Groq")]
+
+    subgraph SIS["Sistema: agente per la gestione delle scorte"]
+        UC1(["UC1 Verificare disponibilità<br/>di un articolo"])
+        UC2(["UC2 Cercare articoli<br/>nel catalogo"])
+        UC3(["UC3 Proporre alternative<br/>equivalenti"])
+        UC4(["UC4 Elencare articoli<br/>sotto scorta"])
+        UC5(["UC5 Controllare ordini<br/>ai fornitori"])
+        UC6(["UC6 Creare ordine<br/>al fornitore"])
+        UC7(["UC7 Registrare carico<br/>di merce ricevuta"])
+        UC8(["UC8 Registrare rettifica<br/>di giacenza"])
+        UC9(["UC9 Confermare o rifiutare<br/>la scrittura"])
+    end
+
+    op --- UC1 & UC2 & UC3 & UC4 & UC5 & UC6 & UC7 & UC8
+    UC6 -. include .-> UC9
+    UC7 -. include .-> UC9
+    UC8 -. include .-> UC9
+    UC3 -. extend .-> UC1
+    ag --- SIS
+    op --- UC9
+    ag --- llm

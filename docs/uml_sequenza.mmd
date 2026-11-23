@@ -1,0 +1,43 @@
+sequenceDiagram
+    autonumber
+    actor Op as Operatore
+    participant Ag as Agente (harness)
+    participant LLM as Provider (Ollama / Groq)
+    participant Cf as Conferma
+    participant MCP as Server MCP
+    participant DB as Database SQLite
+
+    Op->>Ag: richiesta: "crea l'ordine per MT-1PN-C16-VLT"
+    Ag->>Ag: registro: turno_avviato
+    Ag->>LLM: sistema + messaggi + definizioni dei tool
+    LLM-->>Ag: chiamata verifica_giacenza(codice)
+    Ag->>Ag: valida nome e parametri (schema, parametri sconosciuti, ripetizioni)
+    Ag->>MCP: tools/call verifica_giacenza
+    MCP->>DB: SELECT (sola lettura)
+    DB-->>MCP: giacenza, in arrivo, quantità suggerita
+    MCP-->>Ag: risultato (JSON)
+    Ag->>LLM: risultato del tool
+    LLM-->>Ag: chiamata crea_ordine_fornitore(fornitore, righe)
+    Ag->>Ag: valida parametri
+
+    rect rgb(255, 243, 224)
+        Note over Ag,Cf: scrittura: serve il consenso umano
+        Ag->>Cf: chiedi(tool, parametri)
+        Cf->>Op: "Eseguire crea_ordine_fornitore? [s/N]"
+        Op-->>Cf: sì / no
+        Cf-->>Ag: esito conferma
+    end
+
+    alt operatore approva
+        Ag->>MCP: tools/call crea_ordine_fornitore
+        MCP->>DB: INSERT ordine e righe (transazione)
+        DB-->>MCP: numero ordine
+        MCP-->>Ag: risultato (JSON)
+        Ag->>LLM: risultato del tool
+    else operatore rifiuta
+        Ag->>LLM: "operazione rifiutata dall'operatore"
+    end
+
+    LLM-->>Ag: risposta finale (testo, nessuna chiamata)
+    Ag->>Ag: registro: turno_concluso (stato, token, durata)
+    Ag-->>Op: risposta

@@ -1,0 +1,121 @@
+classDiagram
+    direction LR
+
+    namespace Harness {
+        class Agente {
+            +avvia() bool
+            +esegui(richiesta) EsitoTurno
+            +chiudi()
+        }
+        class LimitiAgente {
+            +max_iterazioni
+            +max_chiamate_tool
+            +max_ripetizioni
+            +max_errori_consecutivi
+            +max_token
+            +timeout_tool
+            +timeout_modello
+            +max_caratteri_risultato
+            +tentativi_provider
+        }
+        class EsitoTurno {
+            +stato Stato
+            +testo
+            +iterazioni
+            +chiamate_tool
+            +token_input
+            +token_output
+            +completato bool
+        }
+        class Stato {
+            <<enumeration>>
+            COMPLETATO
+            MAX_ITERAZIONI
+            MAX_CHIAMATE_TOOL
+            BUDGET_TOKEN
+            LOOP_RILEVATO
+            TROPPI_ERRORI
+            RISPOSTA_INCOMPLETA
+            ERRORE_PROVIDER
+            SERVER_NON_DISPONIBILE
+        }
+        class Registro {
+            +evento(tipo, dati) dict
+            +di_tipo(tipo) list
+        }
+        class Conferma {
+            <<interface>>
+            +chiedi(richiesta) EsitoConferma
+        }
+        class ConfermaDaTerminale
+        class ConfermaAutomatica
+        class ClienteMCP {
+            +connetti()
+            +chiudi()
+            +elenca_tool() list
+            +chiama(nome, argomenti, timeout) RisultatoTool
+        }
+    }
+
+    namespace ModelliLinguistici {
+        class Provider {
+            <<abstract>>
+            +nome
+            +modello
+            +genera(sistema, messaggi, tool) RispostaModello
+        }
+        class ProviderOllama
+        class ProviderOpenAICompatibile
+        class ProviderGroq
+        class RispostaModello {
+            +testo
+            +chiamate list~ChiamataTool~
+            +token_input
+            +token_output
+            +motivo_fine
+        }
+        class ErroreProvider {
+            +ripetibile bool
+            +attesa
+        }
+    }
+
+    namespace ServerMCP {
+        class ServerMagazzino {
+            <<MCP, 8 tool>>
+        }
+        class MagazzinoService {
+            +cerca_articoli()
+            +verifica_giacenza()
+            +trova_alternative()
+            +articoli_sotto_scorta()
+            +ordini_fornitore_aperti()
+            +crea_ordine_fornitore()
+            +registra_carico_merce()
+            +registra_rettifica()
+        }
+        class ErroreMagazzino
+    }
+
+    class Database {
+        <<SQLite>>
+    }
+
+    Agente "1" *-- "1" LimitiAgente
+    Agente "1" --> "1" Provider : usa
+    Agente "1" --> "1" ClienteMCP : usa
+    Agente "1" --> "1" Conferma : chiede conferma
+    Agente "1" --> "1" Registro : scrive
+    Agente ..> EsitoTurno : produce
+    EsitoTurno --> Stato
+    Conferma <|.. ConfermaDaTerminale
+    Conferma <|.. ConfermaAutomatica
+    Provider <|-- ProviderOllama
+    Provider <|-- ProviderOpenAICompatibile
+    ProviderOpenAICompatibile <|-- ProviderGroq
+    Provider ..> RispostaModello : restituisce
+    Provider ..> ErroreProvider : solleva
+    ClienteMCP ..> ServerMagazzino : stdio JSON-RPC
+    ServerMagazzino --> MagazzinoService : delega
+    MagazzinoService ..> ErroreMagazzino : solleva
+    MagazzinoService --> Database : SQL

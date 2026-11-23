@@ -21,7 +21,7 @@ giacenze, scorte e ordini fornitore in linguaggio naturale.
 | 3 | Harness agentico (ciclo, limiti, errori, conferme, log), provato con un modello simulato | ✅ completata |
 | 4 | Astrazione dal fornitore del modello: Ollama (`qwen3.5:4b`) e Groq, comando da terminale | ✅ completata |
 | 5 | 12 scenari di collaudo con verifiche automatiche e registri | ✅ lanciatore pronto, esecuzioni sui modelli reali in corso |
-| 6 | Diagrammi UML | ⏳ |
+| 6 | Diagrammi UML (casi d'uso, classi, sequenza) | ✅ |
 | 7 | Rapporto | ⏳ |
 
 ## Requisiti
@@ -169,6 +169,9 @@ docs/
   tool_mcp.md         documentazione dei tool (generata)
   er_diagram.mmd      diagramma ER (sorgente Mermaid)
   er_diagram.png      diagramma ER renderizzato
+  uml_casi_uso.mmd/png  UML: diagramma dei casi d'uso
+  uml_classi.mmd/png    UML: diagramma delle classi (harness, provider, server MCP)
+  uml_sequenza.mmd/png  UML: sequenza di una richiesta con scrittura confermata
 data/                 database generato (escluso da Git)
 requirements.txt      dipendenze Python
 .env.example          modello del file .env con la chiave API (il vero .env non va nel repository)
@@ -181,6 +184,22 @@ requirements.txt      dipendenze Python
 3 viste: `v_giacenza_totale`, `v_quantita_in_arrivo`, `v_situazione_scorte`.
 
 ![Diagramma ER](docs/er_diagram.png)
+
+## Diagrammi UML
+
+Sorgenti Mermaid in `docs/*.mmd`, immagini renderizzate accanto.
+
+**Casi d'uso** — l'operatore consulta il magazzino (UC1–UC5) e chiede operazioni di scrittura (UC6–UC8), che includono sempre la conferma umana (UC9).
+
+![Casi d'uso](docs/uml_casi_uso.png)
+
+**Classi** — harness (agente, conferma, registro, client MCP), fornitori di modelli e server MCP con il livello servizi.
+
+![Classi](docs/uml_classi.png)
+
+**Sequenza** — richiesta di riordino: lettura, validazione, conferma dell'operatore, scrittura, risposta.
+
+![Sequenza](docs/uml_sequenza.png)
 
 ## Situazioni note per i test
 
