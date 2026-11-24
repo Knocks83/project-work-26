@@ -23,7 +23,7 @@ giacenze, scorte e ordini fornitore in linguaggio naturale.
 | 5 | 14 scenari di collaudo con verifiche automatiche e registri | ✅ lanciatore pronto, esecuzioni sui modelli reali in corso |
 | 6 | Diagrammi UML (casi d'uso, classi, sequenza) | ✅ |
 | 7 | Interfaccia grafica web per l'harness (`python -m gui`) | ✅ |
-| 8 | Dockerizzazione dell'infrastruttura (app + Ollama) | ⏳ |
+| 8 | Dockerizzazione dell'applicazione (Ollama esterno) | ✅ file pronti, da provare con Docker |
 | 9 | Rapporto | ⏳ |
 
 ## Requisiti
@@ -131,6 +131,34 @@ come con il comando da terminale. L'interfaccia non ha autenticazione e ascolta 
 
 ![Interfaccia web](docs/gui.png)
 
+## Docker
+
+L'app (interfaccia web, harness e server MCP) gira in un contenitore; il modello è esterno e se ne indica solo l'host:
+
+```bash
+cp .env.example .env            # imposta OLLAMA_HOST (es. http://192.168.1.20:11434) e/o GROQ_API_KEY
+docker compose up --build       # poi apri http://localhost:8000
+```
+
+Se `OLLAMA_HOST` non è impostato, l'app cerca Ollama sul computer che ospita Docker
+(`http://host.docker.internal:11434`); in quel caso Ollama deve ascoltare anche fuori da `127.0.0.1`
+(variabile `OLLAMA_HOST=0.0.0.0` lato Ollama). Il modello si sceglie dall'interfaccia (predefinito `qwen3.5:4b`) e
+va già scaricato sul server Ollama (`ollama pull qwen3.5:4b`).
+
+Al primo avvio l'app genera il database con il seed in `./dati/magazzino.db`. Le cartelle `./dati`, `./logs` e
+`./risultati` sono montate dal computer, quindi database, registri JSON Lines ed esiti degli scenari restano nel
+progetto e sopravvivono al riavvio (su Linux i file creati dal contenitore appartengono a root). Per ripartire da
+dati nuovi si usa il pulsante "azzera database" della GUI oppure si cancella `./dati/magazzino.db`.
+
+```bash
+docker compose run --rm app python -m unittest discover tests          # test dentro il contenitore
+docker compose run --rm app python -m scenari --provider ollama        # scenari di collaudo (esiti in ./risultati)
+docker compose run --rm app python -m harness --provider groq "Che prodotti abbiamo sotto scorta?"
+```
+
+**Attenzione:** la porta 8000 è pubblicata su tutte le interfacce e l'interfaccia non ha autenticazione:
+chiunque nella stessa rete può usare l'agente (e confermare le scritture sul database). Da usare solo in reti fidate.
+
 ## Scenari di collaudo
 
 14 scenari (`scenari/definizioni.py`): 6 di sola lettura, 2 di riordino (conferma data e negata), carico merce,
@@ -198,6 +226,10 @@ scenari/
   __main__.py         comando da terminale: python -m scenari
 scripts/
   genera_doc_tool.py  genera docs/tool_mcp.md dal server in esecuzione
+  avvio_contenitore.py  avvio nel contenitore: genera il database se manca, poi lancia la GUI
+Dockerfile            immagine dell'applicazione
+docker-compose.yml    app, con Ollama esterno (host nel .env); dati, registri ed esiti montati dal progetto
+.dockerignore         file esclusi dall'immagine (.env, dati, registri)
 docs/
   tool_mcp.md         documentazione dei tool (generata)
   er_diagram.mmd      diagramma ER (sorgente Mermaid)
