@@ -156,13 +156,42 @@ class TestLettura(BaseTest):
         self.assertEqual(g.in_arrivo_totale, 0)
 
     def test_sotto_scorta_raggruppa_per_fornitore_e_suggerisce_lotti(self):
-        r = self.servizio.articoli_sotto_scorta()
+        r = self.servizio.articoli_sotto_scorta(limite=60)
         self.assertGreater(r.totale_articoli, 0)
+        self.assertEqual((r.totale_articoli, r.mostrati), (r.totale_articoli, r.totale_articoli))
         self.assertEqual(r.totale_articoli, sum(len(g.articoli) for g in r.per_fornitore))
+        self.assertIsNone(r.nota)
         for gruppo in r.per_fornitore:
             for a in gruppo.articoli:
-                self.assertEqual(a.quantita_suggerita % a.lotto_riordino, 0)
-                self.assertLess(a.giacenza + a.in_arrivo, a.scorta_minima)
+                (lotto,) = self.sql("SELECT lotto_riordino FROM articolo WHERE codice = ?", (a.codice,))[0]
+                self.assertEqual(a.quantita_suggerita % lotto, 0)
+                self.assertLess(a.giacenza + (a.in_arrivo or 0), a.scorta_minima)
+
+    def test_sotto_scorta_mostra_i_piu_urgenti_e_dice_che_ce_ne_sono_altri(self):
+        r = self.servizio.articoli_sotto_scorta()                          # limite predefinito: 20
+        completo = self.servizio.articoli_sotto_scorta(limite=60)
+        self.assertEqual((r.mostrati, r.totale_articoli), (20, completo.totale_articoli))
+        self.assertIn(f"Mostrati i 20 più urgenti su {completo.totale_articoli}", r.nota)
+        mostrati = [a for g in r.per_fornitore for a in g.articoli]
+        esauriti_totali = [a.codice for g in completo.per_fornitore for a in g.articoli if a.giacenza == 0]
+        self.assertTrue(set(esauriti_totali) <= {a.codice for a in mostrati})   # gli esauriti non restano mai fuori
+        self.assertEqual(self.servizio.articoli_sotto_scorta(limite=3).mostrati, 3)
+        self.assertEqual(self.servizio.articoli_sotto_scorta(limite=9999).mostrati, completo.mostrati)   # tetto massimo
+        self.assertEqual(self.servizio.articoli_sotto_scorta(limite=0).mostrati, 1)
+
+    def test_risposte_compatte_senza_campi_vuoti_e_di_dimensione_contenuta(self):
+        import json
+        testo = self.servizio.articoli_sotto_scorta().model_dump_json()
+        self.assertLess(len(testo), 5000)                  # l'harness taglia a 6000: l'elenco predefinito ci sta intero
+        self.assertNotIn("null", testo)
+        self.assertNotIn("lotto_riordino", testo)
+        self.assertNotIn("stato_scorta", testo)
+        g = json.loads(self.servizio.verifica_giacenza("MT-1PN-C16-VLT").model_dump_json())
+        self.assertEqual(g["quantita_suggerita"], 30)
+        senza = json.loads(self.servizio.verifica_giacenza("FG16OR16-3G2.5-CVM").model_dump_json())
+        self.assertNotIn("quantita_suggerita", senza)      # assente = nessun suggerimento
+        self.assertNotIn("richiesta", senza)
+        self.assertNotIn(None, senza.values())
 
     def test_sotto_scorta_filtro_fornitore_e_inclusione_coperti(self):
         solo = self.servizio.articoli_sotto_scorta(fornitore="Lucesud")

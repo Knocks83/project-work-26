@@ -29,6 +29,10 @@ ZONA_RISERVA = "R"
 MAX_RISULTATI_RICERCA = 50
 
 
+LIMITE_SOTTO_SCORTA = 20        # articoli mostrati da articoli_sotto_scorta se non si chiede altro
+MAX_LIMITE_SOTTO_SCORTA = 60
+
+
 class ErroreMagazzino(Exception):
     """Violazione di una regola di business o richiesta non valida: il messaggio è per l'agente."""
 
@@ -319,7 +323,9 @@ class MagazzinoService:
     # ------------------------------------------------------------------ 4. articoli_sotto_scorta
     def articoli_sotto_scorta(self, fornitore: Optional[str] = None, categoria: Optional[str] = None,
                               includi_coperti_da_ordini: bool = False,
-                              codice_articolo: Optional[str] = None) -> RiepilogoSottoScorta:
+                              codice_articolo: Optional[str] = None,
+                              limite: int = LIMITE_SOTTO_SCORTA) -> RiepilogoSottoScorta:
+        limite = max(1, min(int(limite), MAX_LIMITE_SOTTO_SCORTA))
         condizioni, parametri = ["s.giacenza < s.scorta_minima"], []
         if not includi_coperti_da_ordini:
             condizioni.append("s.giacenza + s.in_arrivo < s.scorta_minima")
@@ -337,8 +343,11 @@ class MagazzinoService:
                 "SELECT s.*, f.ragione_sociale, f.lead_time_giorni FROM v_situazione_scorte s "
                 "JOIN articolo a ON a.codice = s.codice JOIN categoria c ON c.id = a.categoria_id "
                 "JOIN fornitore f ON f.id = a.fornitore_id WHERE " + " AND ".join(condizioni) +
-                " ORDER BY f.ragione_sociale, (s.giacenza = 0) DESC, s.codice", parametri).fetchall()
+                " ORDER BY (s.giacenza = 0) DESC, CAST(s.giacenza + s.in_arrivo AS REAL) / s.scorta_minima, s.codice",
+                parametri).fetchall()
 
+        # i più urgenti per primi (esauriti, poi i meno coperti); oltre il limite l'elenco si accorcia
+        totale, righe = len(righe), righe[:limite]
         gruppi: dict[str, GruppoFornitore] = {}
         for r in righe:
             suggerita = _quantita_suggerita(r["giacenza"], r["in_arrivo"], r["scorta_minima"], r["lotto_riordino"])
@@ -346,9 +355,14 @@ class MagazzinoService:
                 fornitore=r["ragione_sociale"], lead_time_giorni=r["lead_time_giorni"], articoli=[]))
             gruppo.articoli.append(ArticoloDaRiordinare(
                 codice=r["codice"], descrizione=r["descrizione"], unita_misura=r["unita_misura"],
-                giacenza=r["giacenza"], in_arrivo=r["in_arrivo"], scorta_minima=r["scorta_minima"],
-                stato_scorta=r["stato_scorta"], lotto_riordino=r["lotto_riordino"], quantita_suggerita=suggerita))
-        return RiepilogoSottoScorta(totale_articoli=len(righe), per_fornitore=list(gruppi.values()))
+                giacenza=r["giacenza"], scorta_minima=r["scorta_minima"], in_arrivo=r["in_arrivo"] or None,
+                quantita_suggerita=suggerita))
+        nota = None
+        if totale > len(righe):
+            nota = (f"Mostrati i {len(righe)} più urgenti su {totale}: restringi con fornitore, categoria o "
+                    f"codice_articolo, oppure aumenta limite (massimo {MAX_LIMITE_SOTTO_SCORTA}).")
+        return RiepilogoSottoScorta(totale_articoli=totale, mostrati=len(righe), nota=nota,
+                                    per_fornitore=sorted(gruppi.values(), key=lambda g: g.fornitore))
 
     # ------------------------------------------------------------------ 5. ordini_fornitore_aperti
     def ordini_fornitore_aperti(self, fornitore: Optional[str] = None, solo_in_ritardo: bool = False) -> ElencoOrdini:

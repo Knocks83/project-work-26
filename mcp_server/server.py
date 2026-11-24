@@ -92,8 +92,9 @@ def crea_server(servizio: Optional[MagazzinoService] = None) -> MCPServer:
         name="articoli_sotto_scorta", title="Articoli sotto scorta",
         description=("Elenca gli articoli con giacenza sotto la scorta minima, raggruppati per fornitore abituale, con la "
                      "quantità di riordino suggerita (multiplo del lotto d'acquisto). Per impostazione predefinita esclude "
-                     "gli articoli già coperti da ordini in arrivo. Serve a preparare i riordini. Senza filtri l'elenco è lungo: "
-                     "per un solo articolo usa codice_articolo o verifica_giacenza."),
+                     "gli articoli già coperti da ordini in arrivo. Serve a preparare i riordini. Mostra al massimo `limite` articoli, i più "
+                     "urgenti per primi (esauriti, poi i meno coperti): la nota dice se ce ne sono altri. Per un solo articolo usa "
+                     "codice_articolo o verifica_giacenza."),
         annotations=ToolAnnotations(title="Articoli sotto scorta", **lettura))
     @_gestisci_errori
     def articoli_sotto_scorta(
@@ -101,8 +102,9 @@ def crea_server(servizio: Optional[MagazzinoService] = None) -> MCPServer:
         categoria: Annotated[Optional[str], Field(description="Filtro opzionale: codice o nome della categoria.")] = None,
         includi_coperti_da_ordini: Annotated[bool, Field(description="Se true, include anche gli articoli sotto scorta per cui è già in arrivo merce sufficiente.")] = False,
         codice_articolo: Annotated[Optional[str], Field(description="Filtro opzionale: codice esatto di un solo articolo (es. 'MT-1PN-C16-VLT').")] = None,
+        limite: Annotated[int, Field(description="Quanti articoli mostrare al massimo, i più urgenti per primi (default 20, massimo 60).")] = 20,
     ) -> RiepilogoSottoScorta:
-        return servizio.articoli_sotto_scorta(fornitore, categoria, includi_coperti_da_ordini, codice_articolo)
+        return servizio.articoli_sotto_scorta(fornitore, categoria, includi_coperti_da_ordini, codice_articolo, limite)
 
     @server.tool(
         name="ordini_fornitore_aperti", title="Ordini fornitore aperti",

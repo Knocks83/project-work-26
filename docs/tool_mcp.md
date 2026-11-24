@@ -152,7 +152,6 @@ Risposta:
   "ordini_in_arrivo": [],
   "fornitore_abituale": "Cavi & Conduttori Mediterraneo S.r.l.",
   "lotto_riordino": 100,
-  "quantita_suggerita": null,
   "richiesta": {
     "quantita_richiesta": 200,
     "disponibile": false,
@@ -210,8 +209,7 @@ Risposta:
       "unita_misura": "PZ",
       "giacenza": 48,
       "in_arrivo": 0,
-      "prezzo_acquisto": 9.38,
-      "copre_richiesta": null
+      "prezzo_acquisto": 9.38
     }
   ],
   "nota": "Equivalenti tecnici disponibili, ordinati per giacenza."
@@ -220,7 +218,7 @@ Risposta:
 
 ## `articoli_sotto_scorta`
 
-**Articoli sotto scorta.** Elenca gli articoli con giacenza sotto la scorta minima, raggruppati per fornitore abituale, con la quantità di riordino suggerita (multiplo del lotto d'acquisto). Per impostazione predefinita esclude gli articoli già coperti da ordini in arrivo. Serve a preparare i riordini. Senza filtri l'elenco è lungo: per un solo articolo usa codice_articolo o verifica_giacenza.
+**Articoli sotto scorta.** Elenca gli articoli con giacenza sotto la scorta minima, raggruppati per fornitore abituale, con la quantità di riordino suggerita (multiplo del lotto d'acquisto). Per impostazione predefinita esclude gli articoli già coperti da ordini in arrivo. Serve a preparare i riordini. Mostra al massimo `limite` articoli, i più urgenti per primi (esauriti, poi i meno coperti): la nota dice se ce ne sono altri. Per un solo articolo usa codice_articolo o verifica_giacenza.
 
 **Annotazioni MCP:** `readOnlyHint=true`, `destructiveHint=false`, `idempotentHint=true`
 
@@ -234,13 +232,16 @@ Risposta:
 | `categoria` | string | no | Filtro opzionale: codice o nome della categoria. |
 | `includi_coperti_da_ordini` | boolean | no | Se true, include anche gli articoli sotto scorta per cui è già in arrivo merce sufficiente. |
 | `codice_articolo` | string | no | Filtro opzionale: codice esatto di un solo articolo (es. 'MT-1PN-C16-VLT'). |
+| `limite` | integer | no | Quanti articoli mostrare al massimo, i più urgenti per primi (default 20, massimo 60). |
 
 **Uscita** (oggetto JSON strutturato)
 
 | Campo | Tipo | Descrizione |
 | --- | --- | --- |
-| `totale_articoli` | integer |  |
-| `per_fornitore` | lista di {fornitore: string, lead_time_giorni: integer, articoli: lista di {codice: string, descrizione: string, unita_misura: string, giacenza: integer, in_arrivo: integer, scorta_minima: integer, stato_scorta: OK | SOTTO_SCORTA | ESAURITO, lotto_riordino: integer, quantita_suggerita: integer}} |  |
+| `totale_articoli` | integer | Quanti articoli rispondono ai filtri (anche oltre quelli mostrati). |
+| `mostrati` | integer |  |
+| `nota` | string | Presente solo se l'elenco è stato limitato. |
+| `per_fornitore` | lista di {fornitore: string, lead_time_giorni: integer, articoli: lista di {codice: string, descrizione: string, unita_misura: string, giacenza: integer, scorta_minima: integer, in_arrivo: integer, quantita_suggerita: integer}} |  |
 
 **Esempio di invocazione**
 
@@ -258,6 +259,7 @@ Risposta:
 ```json
 {
   "totale_articoli": 2,
+  "mostrati": 2,
   "per_fornitore": [
     {
       "fornitore": "Lucesud Forniture S.r.l.",
@@ -268,10 +270,7 @@ Risposta:
           "descrizione": "Lampadina LED E14 oliva 6W 3000K - Lumena",
           "unita_misura": "PZ",
           "giacenza": 2,
-          "in_arrivo": 0,
           "scorta_minima": 10,
-          "stato_scorta": "SOTTO_SCORTA",
-          "lotto_riordino": 10,
           "quantita_suggerita": 20
         },
         {
@@ -279,12 +278,13 @@ Risposta:
           "descrizione": "Lampadina LED E27 goccia 6W 4000K - Lumena",
           "unita_misura": "PZ",
           "giacenza": 6,
-          "in_arrivo": 0,
           "scorta_minima": 12,
-          "stato_scorta": "SOTTO_SCORTA",
-          "lotto_riordino": 10,
           "quantita_suggerita": 20
-  … (risposta abbreviata)
+        }
+      ]
+    }
+  ]
+}
 ```
 
 ## `ordini_fornitore_aperti`

@@ -5,7 +5,22 @@ di ingresso e di uscita che documentano ciascun tool.
 """
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_serializer
+
+
+
+class Compatto(BaseModel):
+    """Base dei modelli di uscita: i campi senza valore (null) non compaiono nel JSON.
+
+    Ogni carattere inviato al modello costa token a ogni passo del turno; un campo assente
+    vuol dire "nessun valore" (es. nessuna quantità suggerita, nessuna nota).
+    """
+
+    @model_serializer(mode="wrap")
+    def _senza_null(self, gestore):
+        dati = gestore(self)
+        return {k: v for k, v in dati.items() if v is not None}
+
 
 StatoScorta = Literal["OK", "SOTTO_SCORTA", "ESAURITO"]
 StatoOrdine = Literal["BOZZA", "INVIATO", "PARZIALE", "RICEVUTO", "ANNULLATO"]
@@ -24,7 +39,7 @@ class RigaRichiesta(BaseModel):
 # ---------------------------------------------------------------------------
 # cerca_articoli
 # ---------------------------------------------------------------------------
-class ArticoloTrovato(BaseModel):
+class ArticoloTrovato(Compatto):
     codice: str
     descrizione: str
     categoria: str
@@ -33,7 +48,7 @@ class ArticoloTrovato(BaseModel):
     stato_scorta: StatoScorta
 
 
-class RisultatoRicerca(BaseModel):
+class RisultatoRicerca(Compatto):
     totale_trovati: int
     mostrati: int
     articoli: list[ArticoloTrovato]
@@ -43,12 +58,12 @@ class RisultatoRicerca(BaseModel):
 # ---------------------------------------------------------------------------
 # verifica_giacenza
 # ---------------------------------------------------------------------------
-class UbicazioneGiacenza(BaseModel):
+class UbicazioneGiacenza(Compatto):
     ubicazione: str = Field(description="Formato zona-scaffale-ripiano; la zona R è la riserva.")
     quantita: int
 
 
-class OrdineInArrivo(BaseModel):
+class OrdineInArrivo(Compatto):
     numero: str
     fornitore: str
     stato: StatoOrdine
@@ -57,13 +72,13 @@ class OrdineInArrivo(BaseModel):
     in_ritardo: bool = Field(description="True se la data prevista è già passata.")
 
 
-class Disponibilita(BaseModel):
+class Disponibilita(Compatto):
     quantita_richiesta: int
     disponibile: bool
     mancante: int = Field(description="Quantità che manca per coprire la richiesta (0 se disponibile).")
 
 
-class Giacenza(BaseModel):
+class Giacenza(Compatto):
     codice: str
     descrizione: str
     unita_misura: str
@@ -84,7 +99,7 @@ class Giacenza(BaseModel):
 # ---------------------------------------------------------------------------
 # trova_alternative
 # ---------------------------------------------------------------------------
-class Alternativa(BaseModel):
+class Alternativa(Compatto):
     codice: str
     descrizione: str
     produttore: str
@@ -95,7 +110,7 @@ class Alternativa(BaseModel):
     copre_richiesta: Optional[bool] = Field(default=None, description="Solo se è stata indicata una quantità.")
 
 
-class RisultatoAlternative(BaseModel):
+class RisultatoAlternative(Compatto):
     articolo: str = Field(description="Codice dell'articolo di partenza.")
     giacenza_articolo: int
     alternative: list[Alternativa] = Field(description="Equivalenti tecnici, i più disponibili per primi.")
@@ -105,33 +120,33 @@ class RisultatoAlternative(BaseModel):
 # ---------------------------------------------------------------------------
 # articoli_sotto_scorta
 # ---------------------------------------------------------------------------
-class ArticoloDaRiordinare(BaseModel):
+class ArticoloDaRiordinare(Compatto):
     codice: str
     descrizione: str
     unita_misura: str
-    giacenza: int
-    in_arrivo: int
+    giacenza: int = Field(description="0 = esaurito.")
     scorta_minima: int
-    stato_scorta: StatoScorta
-    lotto_riordino: int
+    in_arrivo: Optional[int] = Field(default=None, description="Merce già ordinata e in arrivo. Assente = nessuna.")
     quantita_suggerita: int = Field(description="Multiplo del lotto che riporta la posizione a circa il doppio della scorta minima.")
 
 
-class GruppoFornitore(BaseModel):
+class GruppoFornitore(Compatto):
     fornitore: str
     lead_time_giorni: int
     articoli: list[ArticoloDaRiordinare]
 
 
-class RiepilogoSottoScorta(BaseModel):
-    totale_articoli: int
+class RiepilogoSottoScorta(Compatto):
+    totale_articoli: int = Field(description="Quanti articoli rispondono ai filtri (anche oltre quelli mostrati).")
+    mostrati: int
+    nota: Optional[str] = Field(default=None, description="Presente solo se l'elenco è stato limitato.")
     per_fornitore: list[GruppoFornitore]
 
 
 # ---------------------------------------------------------------------------
 # ordini fornitore
 # ---------------------------------------------------------------------------
-class RigaOrdine(BaseModel):
+class RigaOrdine(Compatto):
     codice_articolo: str
     descrizione: str
     unita_misura: str
@@ -140,7 +155,7 @@ class RigaOrdine(BaseModel):
     prezzo_unitario: float
 
 
-class Ordine(BaseModel):
+class Ordine(Compatto):
     numero: str
     fornitore: str
     data_emissione: str
@@ -152,7 +167,7 @@ class Ordine(BaseModel):
     righe: list[RigaOrdine]
 
 
-class ElencoOrdini(BaseModel):
+class ElencoOrdini(Compatto):
     totale: int
     ordini: list[Ordine]
 
@@ -160,7 +175,7 @@ class ElencoOrdini(BaseModel):
 # ---------------------------------------------------------------------------
 # registra_carico_merce
 # ---------------------------------------------------------------------------
-class RigaCaricata(BaseModel):
+class RigaCaricata(Compatto):
     codice_articolo: str
     descrizione: str
     unita_misura: str
@@ -170,7 +185,7 @@ class RigaCaricata(BaseModel):
     giacenza_totale_dopo: int
 
 
-class RisultatoCarico(BaseModel):
+class RisultatoCarico(Compatto):
     numero_ordine: str
     stato_ordine: StatoOrdine
     ordine_completo: bool
@@ -180,7 +195,7 @@ class RisultatoCarico(BaseModel):
 # ---------------------------------------------------------------------------
 # registra_rettifica
 # ---------------------------------------------------------------------------
-class RisultatoRettifica(BaseModel):
+class RisultatoRettifica(Compatto):
     codice_articolo: str
     descrizione: str
     ubicazione: str
