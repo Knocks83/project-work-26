@@ -43,7 +43,7 @@ class ProviderOpenAICompatibile(Provider):
         richiesta = {"model": self.modello, "messages": msg, "temperature": self.temperatura}
         if tool:
             richiesta["tools"] = [{"type": "function", "function": {
-                "name": t.nome, "description": t.descrizione, "parameters": semplifica_schema(t.schema_input)}}
+                "name": t.nome, "description": t.descrizione, "parameters": semplifica_schema(t.schema_input, ammetti_null=True)}}
                 for t in tool]
             richiesta["tool_choice"] = "auto"
         return richiesta

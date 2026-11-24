@@ -115,6 +115,16 @@ class TestErroriDeiTool(BaseHarness):
         self.assertEqual([e["tipo"] for e in self.registro.di_tipo("tool_non_valido")], ["tool_non_valido"])
         self.assertEqual(self.registro.di_tipo("risultato_tool")[0]["esito"], "parametri_non_validi")
 
+    async def test_filtri_a_null_equivalgono_a_filtri_assenti(self):
+        # caso reale (Groq): "che prodotti abbiamo sotto scorta?" generava tutti i filtri a null
+        ag = await self.agente([chiama("articoli_sotto_scorta", fornitore=None, categoria=None, codice_articolo=None),
+                                testo("Ecco l'elenco.")])
+        esito = await ag.esegui("Che prodotti abbiamo sotto scorta?")
+        self.assertEqual(esito.stato, Stato.COMPLETATO)
+        risultato = self.registro.di_tipo("risultato_tool")[0]
+        self.assertEqual(risultato["esito"], "ok")
+        self.assertIn('"totale_articoli"', risultato["risultato"])      # elenco completo (poi troncato dall'harness)
+
     async def test_parametro_sconosciuto_viene_rifiutato_e_non_ignorato(self):
         # caso reale: il modello passava "codice" a un tool che non lo prevede e il server lo ignorava
         ag = await self.agente([chiama("articoli_sotto_scorta", codice="MT-1PN-C16-VLT"), testo("Uso il parametro giusto.")])

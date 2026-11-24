@@ -6,11 +6,15 @@ male i riferimenti. Qui si producono schemi equivalenti e più compatti:
   - i `$ref` sono sostituiti dal contenuto della definizione;
   - `anyOf: [X, null]` diventa `X` (l'opzionalità è già espressa dall'assenza in `required`);
   - i `title` automatici e i `default: null` sono eliminati.
+  - con `ammetti_null=True` i parametri opzionali restano nullabili (`"type": ["string", "null"]`).
+    Serve ai fornitori che convalidano le chiamate sul proprio server contro lo schema inviato (Groq):
+    molti modelli scrivono `null` per un filtro che non vogliono usare, e senza questo la chiamata
+    verrebbe respinta con un errore 400 prima ancora di arrivare all'harness.
 La validazione dell'harness usa sempre lo schema originale: questo è solo ciò che vede il modello.
 """
 
 
-def semplifica_schema(schema: dict) -> dict:
+def semplifica_schema(schema: dict, ammetti_null: bool = False) -> dict:
     definizioni = schema.get("$defs", {})
 
     def risolvi(nodo, visitati: tuple = ()):
@@ -28,7 +32,10 @@ def semplifica_schema(schema: dict) -> dict:
             non_null = [x for x in nodo["anyOf"] if x.get("type") != "null"]
             if len(non_null) == 1 and len(non_null) < len(nodo["anyOf"]):
                 resto = {k: v for k, v in nodo.items() if k != "anyOf"}
-                return risolvi({**non_null[0], **resto}, visitati)
+                interno = risolvi({**non_null[0], **resto}, visitati)
+                if ammetti_null and isinstance(interno.get("type"), str):
+                    interno = {**interno, "type": [interno["type"], "null"]}
+                return interno
         risultato = {}
         for chiave, valore in nodo.items():
             if chiave in ("$defs", "title") or (chiave == "default" and valore is None):

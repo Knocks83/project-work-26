@@ -122,6 +122,37 @@ class TestSchema(unittest.TestCase):
         self.assertEqual(s["properties"]["note"], {"type": "string"})   # niente anyOf né default null
         self.assertEqual(s["required"], ["fornitore", "righe"])          # resta opzionale
 
+    def test_i_parametri_opzionali_possono_restare_nullabili(self):
+        # caso reale (Groq): il modello scriveva null per i filtri non usati e il fornitore respingeva la chiamata (400)
+        s = semplifica_schema(SCHEMA_ORDINE, ammetti_null=True)
+        self.assertEqual(s["properties"]["note"], {"type": ["string", "null"]})
+        self.assertNotIn("anyOf", json.dumps(s))
+        self.assertEqual(s["required"], ["fornitore", "righe"])           # gli obbligatori non cambiano
+
+    def test_groq_riceve_schemi_con_null_ammesso_e_ollama_no(self):
+        t = DefinizioneTool("crea_ordine_fornitore", "d", SCHEMA_ORDINE, False)
+        groq = ProviderGroq("m", chiave="k").costruisci_richiesta("s", [], [t])
+        ollama = ProviderOllama("m").costruisci_richiesta("s", [], [t])
+        self.assertEqual(groq["tools"][0]["function"]["parameters"]["properties"]["note"]["type"], ["string", "null"])
+        self.assertEqual(ollama["tools"][0]["function"]["parameters"]["properties"]["note"]["type"], "string")
+
+    def test_i_tool_reali_con_filtri_nulli_sono_accettati_dall_harness(self):
+        # lo schema originale (usato dall'harness) ammette null: la chiamata del modello passa e il server la esegue
+        from jsonschema import Draft202012Validator
+        import asyncio
+        from harness.cliente_mcp import ClienteMCP
+
+        async def elenco():
+            cliente = ClienteMCP.server_magazzino()
+            await cliente.connetti()
+            try:
+                return await cliente.elenca_tool()
+            finally:
+                await cliente.chiudi()
+        tool = {t.nome: t for t in asyncio.run(elenco())}
+        argomenti = {"fornitore": None, "categoria": None, "codice_articolo": None}
+        Draft202012Validator(tool["articoli_sotto_scorta"].schema_input).validate(argomenti)
+
     def test_un_parametro_chiamato_title_non_viene_perso(self):
         s = semplifica_schema({"type": "object", "properties": {"title": {"type": "string", "title": "T"}}})
         self.assertEqual(s["properties"], {"title": {"type": "string"}})
