@@ -26,8 +26,15 @@ def main() -> None:
     args = p.parse_args()
     config = Configurazione(db=Path(args.db) if args.db else None, oggi=os.environ.get("MAGAZZINO_OGGI"),
                             log_dir=Path(args.log_dir))
-    print(f"Interfaccia del magazzino: http://{'localhost' if args.host in ('0.0.0.0', '::') else args.host}:{args.port}")
-    uvicorn.run(crea_app(config), host=args.host, port=args.port, log_level="warning")
+    print(f"Interfaccia del magazzino: http://{'localhost' if args.host in ('0.0.0.0', '::') else args.host}:{args.port}"
+          "  (Ctrl+C per chiudere)")
+    server = uvicorn.Server(uvicorn.Config(crea_app(config), host=args.host, port=args.port, log_level="warning",
+                                           timeout_graceful_shutdown=3))
+    config.in_chiusura = lambda: server.should_exit     # i flussi di eventi aperti nel browser si chiudono da soli
+    try:
+        server.run()
+    except KeyboardInterrupt:      # uvicorn rilancia il segnale dopo aver chiuso tutto: è l'uscita normale
+        pass
 
 
 if __name__ == "__main__":

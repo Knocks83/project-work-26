@@ -47,6 +47,7 @@ class Configurazione:
     limiti: LimitiAgente = field(default_factory=LimitiAgente)
     fabbrica_provider: Callable[..., Provider] = crea_provider      # sostituibile nei test
     azzera_database: Callable[[Path, str | None], None] | None = None
+    in_chiusura: Callable[[], bool] = lambda: False        # vero quando il server sta spegnendosi (Ctrl+C)
 
 
 def _errore(messaggio: str, stato: int = 400) -> JSONResponse:
@@ -169,16 +170,22 @@ def crea_app(config: Configurazione | None = None) -> Starlette:
             da = 0
 
         async def flusso():
-            indice = da
-            while not await request.is_disconnected():
-                nuovi = await s.attendi_eventi(indice, 15)
+            indice, silenzio = da, 0
+            # attese brevi: così il flusso si accorge subito dello spegnimento del server e non blocca Ctrl+C
+            while not cfg.in_chiusura() and not await request.is_disconnected():
+                nuovi = await s.attendi_eventi(indice, 1)
                 for ev in nuovi:
                     yield f"id: {indice}\ndata: {json.dumps(ev, ensure_ascii=False, default=str)}\n\n"
                     indice += 1
-                if not nuovi:
-                    if s.chiusa:
-                        yield "event: chiusa\ndata: {}\n\n"
-                        return
+                if nuovi:
+                    silenzio = 0
+                    continue
+                if s.chiusa:
+                    yield "event: chiusa\ndata: {}\n\n"
+                    return
+                silenzio += 1
+                if silenzio >= 15:
+                    silenzio = 0
                     yield ": attivo\n\n"
 
         return StreamingResponse(flusso(), media_type="text/event-stream",

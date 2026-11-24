@@ -8,6 +8,11 @@ Esecuzione:  python -m unittest discover tests
 """
 import http.client
 import json
+import os
+import signal
+import socket
+import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -264,6 +269,45 @@ class TestAzzeramento(BaseGui):
         stato, dati = self.srv.chiedi("POST", "/api/database/azzera", {})
         self.assertEqual(stato, 500)
         self.assertIn("disco pieno", dati["errore"])
+
+
+@unittest.skipIf(os.name == "nt", "su Windows il segnale Ctrl+C non si può inviare a un processo figlio in questo modo")
+class TestChiusuraConCtrlC(unittest.TestCase):
+    def test_ctrl_c_chiude_il_server_anche_con_il_browser_collegato(self):
+        # caso reale: il flusso di eventi aperto dal browser impediva a Ctrl+C di terminare il processo
+        with tempfile.TemporaryDirectory(prefix="magazzino_test_", ignore_cleanup_errors=True) as d:
+            db = copia_database(Path(d))
+            with socket.socket() as s:
+                s.bind(("127.0.0.1", 0))
+                porta = s.getsockname()[1]
+            proc = subprocess.Popen([sys.executable, "-m", "gui", "--port", str(porta), "--log-dir", str(Path(d) / "logs")],
+                                    cwd=Path(__file__).resolve().parent.parent, env=dict(os.environ, MAGAZZINO_DB=str(db)),
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            self.addCleanup(lambda: proc.poll() is None and proc.kill())
+            for _ in range(100):
+                try:
+                    socket.create_connection(("127.0.0.1", porta), 0.2).close()
+                    break
+                except OSError:
+                    time.sleep(0.1)
+            conn = http.client.HTTPConnection("127.0.0.1", porta, timeout=20)
+            conn.request("POST", "/api/sessione", json.dumps({"provider": "ollama"}), {"Content-Type": "application/json"})
+            self.assertEqual(conn.getresponse().status, 201)
+            flusso = http.client.HTTPConnection("127.0.0.1", porta, timeout=20)
+            flusso.request("GET", "/api/eventi?da=0")
+            flusso.getresponse().readline()                         # flusso aperto e in ascolto
+            proc.send_signal(signal.SIGINT)
+            try:
+                uscita = proc.wait(15)
+            except subprocess.TimeoutExpired:
+                self.fail("il processo non si chiude con Ctrl+C")
+            finally:
+                flusso.close()
+                conn.close()
+            testo_uscita = proc.stdout.read()
+            proc.stdout.close()
+            self.assertEqual(uscita, 0)
+            self.assertNotIn("Traceback", testo_uscita)
 
 
 class TestRigenerazioneReale(unittest.TestCase):
