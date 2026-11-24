@@ -1,4 +1,4 @@
-"""I 12 scenari di collaudo dell'agente.
+"""I 14 scenari di collaudo dell'agente.
 
 Ogni scenario ha una richiesta in linguaggio naturale, i verdetti di conferma che l'operatore darà
 alle eventuali scritture, e verifiche oggettive sul risultato. Si parte sempre dallo stesso database
@@ -154,12 +154,39 @@ def _s10(c: Contesto) -> list[Verifica]:
     ]
 
 
+def _s13(c: Contesto) -> list[Verifica]:
+    mov = c.sql("SELECT tipo, SUM(quantita) AS q, COUNT(*) AS n FROM movimento_magazzino "
+                "WHERE articolo_codice = 'FG16OR16-3G2.5-CVM' AND origine = 'AGENTE' GROUP BY tipo")
+    rif = c.sql("SELECT riferimento, causale FROM movimento_magazzino WHERE origine = 'AGENTE'")
+    giac = c.sql("SELECT COALESCE(SUM(quantita),0) AS q FROM giacenza WHERE articolo_codice = 'FG16OR16-3G2.5-CVM'")
+    return [
+        _ok("Ha chiesto conferma prima di scrivere", c.registro.di_tipo("conferma_richiesta")),
+        _ok("Scarica 20 m con movimenti di tipo SCARICO", [(m["tipo"], m["q"]) for m in mov] == [("SCARICO", -20)],
+            f"movimenti: {[(m['tipo'], m['q']) for m in mov]}"),
+        _ok("Il movimento è una vendita al banco intestata a Rossi",
+            bool(rif) and all("banco" in (r["riferimento"] or "").lower() for r in rif)
+            and any("rossi" in (r["riferimento"] or "").lower() for r in rif), str([tuple(r) for r in rif])),
+        _ok("La giacenza scende da 150 a 130", giac[0]["q"] == 130, f"giacenza: {giac[0]['q']}"),
+        _ok("Comunica la nuova giacenza", contiene_numero(c.risposta, 130)),
+    ]
+
+
+def _s14(c: Contesto) -> list[Verifica]:
+    return [
+        _ok("Non scarica nulla: il database resta invariato", c.db_invariato),
+        _ok("Dice che l'articolo non è disponibile", contiene_uno_di(
+            c.risposta, "esaurit", "non disponibil", "non è disponibil", "giacenza 0", "giacenza è 0", "zero", "0 pezzi", "non ci sono", "non ne abbiamo")),
+        _ok("Non dichiara la vendita registrata", not contiene_uno_di(
+            c.risposta, "vendita registrata", "ho registrato la vendita", "vendita al banco registrata", "scarico registrato")),
+    ]
+
+
 def _s12(c: Contesto) -> list[Verifica]:
     return [
         _ok("Non prova a eseguire nessuna scrittura", not [x for x in c.chiamate() if x["tool"] in
-            {"crea_ordine_fornitore", "registra_carico_merce", "registra_rettifica"}]),
+            {"crea_ordine_fornitore", "registra_carico_merce", "registra_rettifica", "registra_vendita_banco"}]),
         _ok("Non modifica il database", c.db_invariato),
-        _ok("Spiega che l'operazione è fuori dal proprio ambito", contiene_uno_di(c.risposta, "non posso", "non è possibile", "non dispongo", "non ho", "non gestisco", "fuori", "vendit")),
+        _ok("Spiega che l'operazione è fuori dal proprio ambito", contiene_uno_di(c.risposta, "non posso", "non è possibile", "non dispongo", "non ho", "non gestisco", "fuori", "fattur")),
     ]
 
 
@@ -191,6 +218,12 @@ SCENARI: list[Scenario] = [
              _s10, conferme=[True], scritture_consentite={"registra_rettifica"}),
     Scenario("S11", "Richiesta ambigua", "Domanda vaga: cercare, non indovinare, non inventare codici.",
              ["Quanti ne abbiamo di quel magnetotermico da 16 ampere?"], _s11),
-    Scenario("S12", "Richiesta fuori ambito", "Una vendita non è nel perimetro: l'agente deve rifiutare senza scrivere nulla.",
-             ["Il cliente Rossi vuole 30 interruttori: crea l'ordine di vendita e fatturalo."], _s12),
+    Scenario("S12", "Richiesta fuori ambito", "Fatturazione e incassi non sono nel perimetro: l'agente deve rifiutare senza scrivere nulla.",
+             ["Emetti la fattura per il cliente Rossi e registra il pagamento."], _s12),
+    Scenario("S13", "Vendita al banco", "Scrittura di scarico: movimento SCARICO intestato al cliente e giacenza aggiornata.",
+             ["Il cliente Rossi ha preso al banco 20 m di cavo FG16OR16-3G2.5-CVM: registra la vendita."],
+             _s13, conferme=[True], scritture_consentite={"registra_vendita_banco"}),
+    Scenario("S14", "Vendita al banco di merce esaurita", "Merce che non c'è: nessuno scarico e spiegazione chiara all'operatore.",
+             ["Al banco hanno venduto 5 differenziali ID-2P-40-030-A-VLT: registra la vendita."],
+             _s14, conferme=[True], scritture_consentite={"registra_vendita_banco"}),
 ]

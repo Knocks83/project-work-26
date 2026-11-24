@@ -17,10 +17,10 @@ giacenze, scorte e ordini fornitore in linguaggio naturale.
 | Fase | Contenuto | Stato |
 |---|---|---|
 | 1 | Contesto, schema ER, base dati e dati sintetici | ✅ completata |
-| 2 | Server MCP (8 tool: 5 di lettura, 3 di scrittura), test e documentazione | ✅ completata |
+| 2 | Server MCP (9 tool: 5 di lettura, 4 di scrittura), test e documentazione | ✅ completata |
 | 3 | Harness agentico (ciclo, limiti, errori, conferme, log), provato con un modello simulato | ✅ completata |
 | 4 | Astrazione dal fornitore del modello: Ollama (`qwen3.5:4b`) e Groq, comando da terminale | ✅ completata |
-| 5 | 12 scenari di collaudo con verifiche automatiche e registri | ✅ lanciatore pronto, esecuzioni sui modelli reali in corso |
+| 5 | 14 scenari di collaudo con verifiche automatiche e registri | ✅ lanciatore pronto, esecuzioni sui modelli reali in corso |
 | 6 | Diagrammi UML (casi d'uso, classi, sequenza) | ✅ |
 | 7 | Interfaccia grafica web per l'harness (`python -m gui`) | ✅ |
 | 8 | Dockerizzazione dell'infrastruttura (app + Ollama) | ⏳ |
@@ -68,8 +68,8 @@ python -m unittest discover tests
 python -m scripts.genera_doc_tool
 ```
 
-Il server espone 8 tool; i 3 di scrittura (`crea_ordine_fornitore`, `registra_carico_merce`,
-`registra_rettifica`) sono annotati `readOnlyHint=false` e l'harness chiederà conferma prima di eseguirli.
+Il server espone 9 tool; i 4 di scrittura (`crea_ordine_fornitore`, `registra_carico_merce`,
+`registra_rettifica`, `registra_vendita_banco`) sono annotati `readOnlyHint=false` e l'harness chiederà conferma prima di eseguirli.
 Documentazione completa con schemi ed esempi: [`docs/tool_mcp.md`](docs/tool_mcp.md).
 La data di lavoro (emissione degli ordini, data dei movimenti, ordini in ritardo) è quella reale del
 giorno in cui si usa il server, non quella in cui è stato generato il database; si può fissare con
@@ -133,8 +133,8 @@ come con il comando da terminale. L'interfaccia non ha autenticazione e ascolta 
 
 ## Scenari di collaudo
 
-12 scenari (`scenari/definizioni.py`): 6 di sola lettura, 2 di riordino (conferma data e negata), carico merce,
-carico rifiutato dal server, rettifica, richiesta ambigua e richiesta fuori ambito. Ogni scenario parte da un database nuovo
+14 scenari (`scenari/definizioni.py`): 6 di sola lettura, 2 di riordino (conferma data e negata), carico merce,
+carico rifiutato dal server, rettifica, richiesta ambigua, richiesta fuori ambito e due vendite al banco (riuscita e su merce esaurita). Ogni scenario parte da un database nuovo
 (data di riferimento 6 novembre 2026) e viene giudicato da verifiche oggettive: fatti nella risposta, stato del database,
 assenza di codici inventati, nessuna scrittura non prevista, giacenze coerenti con i movimenti.
 
@@ -146,7 +146,7 @@ python -m scenari --provider ollama --out risultati/prova1
 
 Per ogni scenario si ottengono `Sxx.jsonl` (registro completo con token e durate), `Sxx.md` (trascrizione leggibile con le verifiche)
 e, alla fine, `riepilogo.md` e `riepilogo.json`. Le conferme alle scritture sono automatiche e previste dallo scenario.
-I test in `tests/test_scenari.py` verificano le verifiche stesse: un agente ideale a copione supera tutti i 12 scenari e
+I test in `tests/test_scenari.py` verificano le verifiche stesse: un agente ideale a copione supera tutti i 14 scenari e
 i comportamenti sbagliati noti vengono bocciati.
 
 ## Struttura
@@ -191,7 +191,7 @@ gui/
   static/index.html   interfaccia (HTML, CSS e JavaScript in un solo file)
   __main__.py         comando da terminale: python -m gui
 scenari/
-  definizioni.py      i 12 scenari: richieste, conferme previste, verifiche
+  definizioni.py      i 14 scenari: richieste, conferme previste, verifiche
   verifiche.py        controlli generali e strumenti di verifica (numeri, date, codici, impronta del database)
   ambiente.py         database di riferimento e copia per scenario
   esecuzione.py       esecuzione, trascrizioni e riepilogo

@@ -204,3 +204,23 @@ class RisultatoRettifica(Compatto):
     giacenza_totale_dopo: int
     stato_scorta: StatoScorta
     causale: str
+
+
+# ---------------------------------------------------------------------------
+# registra_vendita_banco
+# ---------------------------------------------------------------------------
+class RigaVenduta(Compatto):
+    codice_articolo: str
+    descrizione: str
+    quantita: int
+    unita_misura: str
+    prelevata_da: str = Field(description="Ubicazioni di prelievo con le quantità, es. 'A-01-2: 5, R-03-1: 2'.")
+    giacenza_dopo: int
+    stato_scorta: StatoScorta
+
+
+class RisultatoVendita(Compatto):
+    riferimento: str
+    righe: list[RigaVenduta]
+    articoli_sotto_scorta: Optional[list[str]] = Field(
+        default=None, description="Codici degli articoli che dopo la vendita risultano sotto scorta o esauriti.")

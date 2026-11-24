@@ -17,7 +17,7 @@ from harness.registro import Registro
 from mcp_server.servizi import MagazzinoService
 from scenari.ambiente import DATA_RIFERIMENTO
 
-TOOL_SCRITTURA = {"crea_ordine_fornitore", "registra_carico_merce", "registra_rettifica"}
+TOOL_SCRITTURA = {"crea_ordine_fornitore", "registra_carico_merce", "registra_rettifica", "registra_vendita_banco"}
 MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre",
         "ottobre", "novembre", "dicembre"]
 _CODICE = re.compile(r"\b[A-Z0-9]+(?:-[A-Z0-9.]+)+\b")

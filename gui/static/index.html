@@ -197,8 +197,8 @@ function chiusuraConferma(ev) {
   const c = document.querySelector(".conferma:not(.chiusa)"); if (!c) return;
   c.classList.add("chiusa"); c.querySelector(".azioni").replaceChildren(el("b", null, ev.approvata ? "✓ Approvata" : "✗ Rifiutata" + (ev.motivo ? `: ${ev.motivo}` : "")));
 }
-const SCRITTURA = new Set(["crea_ordine_fornitore", "registra_carico_merce", "registra_rettifica"]);
-const ETICHETTE = { crea_ordine_fornitore: "Creare un ordine al fornitore", registra_carico_merce: "Registrare il carico di merce ricevuta", registra_rettifica: "Registrare una rettifica di giacenza" };
+const SCRITTURA = new Set(["crea_ordine_fornitore", "registra_carico_merce", "registra_rettifica", "registra_vendita_banco"]);
+const ETICHETTE = { crea_ordine_fornitore: "Creare un ordine al fornitore", registra_carico_merce: "Registrare il carico di merce ricevuta", registra_rettifica: "Registrare una rettifica di giacenza", registra_vendita_banco: "Registrare una vendita al banco (scarico di magazzino)" };
 function mostraConferma(ev) {
   const t = assicuraTurno(); const c = el("div", "conferma" + (ev.distruttivo ? " distruttiva" : ""));
   c.append(el("h3", null, ev.distruttivo ? "Conferma richiesta · operazione correttiva" : "Conferma richiesta · scrittura sul database"));

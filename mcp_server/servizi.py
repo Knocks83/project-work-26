@@ -20,8 +20,8 @@ from backend.db import connect, db_path
 from mcp_server.modelli import (Alternativa, ArticoloDaRiordinare, ArticoloTrovato, Disponibilita,
                                 ElencoOrdini, Giacenza, GruppoFornitore, Ordine, OrdineInArrivo,
                                 RigaCaricata, RigaOrdine, RigaRichiesta, RisultatoAlternative,
-                                RisultatoCarico, RisultatoRettifica, RisultatoRicerca,
-                                RiepilogoSottoScorta, UbicazioneGiacenza)
+                                RigaVenduta, RisultatoCarico, RisultatoRettifica, RisultatoRicerca,
+                                RiepilogoSottoScorta, RisultatoVendita, UbicazioneGiacenza)
 
 OPERATORE_AGENTE = "Agente AI"
 ORIGINE_AGENTE = "AGENTE"
@@ -489,6 +489,61 @@ class MagazzinoService:
             conn.execute("UPDATE ordine_fornitore SET stato = ? WHERE id = ?", (nuovo_stato, ordine["id"]))
             return RisultatoCarico(numero_ordine=numero, stato_ordine=nuovo_stato, ordine_completo=not aperte,
                                    righe_caricate=caricate)
+
+    # ------------------------------------------------------------------ 9. registra_vendita_banco
+    def registra_vendita_banco(self, righe: list[RigaRichiesta], riferimento: Optional[str] = None) -> RisultatoVendita:
+        """Scarica la merce venduta al banco: movimenti SCARICO, tutto o niente."""
+        if not righe:
+            raise ErroreMagazzino("La vendita deve contenere almeno una riga.")
+        riferimento = (riferimento or "").strip()[:60]
+        etichetta = f"Banco - {riferimento}" if riferimento else "Banco"
+        with self._transazione() as conn:
+            visti: set[str] = set()
+            richieste = []
+            for riga in righe:
+                art = self._articolo(conn, riga.codice_articolo)
+                codice = art["codice"]
+                if codice in visti:
+                    raise ErroreMagazzino(f"L'articolo {codice} compare più volte: indicalo una sola volta con la quantità totale.")
+                visti.add(codice)
+                if riga.quantita <= 0:
+                    raise ErroreMagazzino(f"La quantità venduta per {codice} deve essere maggiore di zero.")
+                richieste.append((art, riga.quantita))
+            # prima si controlla tutto: se una riga non è coperta, non si scarica nulla
+            for art, quantita in richieste:
+                disponibile = self._giacenza_totale(conn, art["codice"])
+                if disponibile < quantita:
+                    raise ErroreMagazzino(
+                        f"Di {art['codice']} ci sono solo {disponibile} {art['unita_misura']}: non si possono vendere {quantita}. "
+                        f"Nessuna riga della vendita è stata registrata; vendi al massimo {disponibile} o usa trova_alternative.")
+            adesso = self._adesso()
+            risultati, sotto = [], []
+            for art, quantita in richieste:
+                codice, residuo, prelievi = art["codice"], quantita, []
+                ubicazioni = conn.execute(
+                    "SELECT g.ubicazione_codice, g.quantita FROM giacenza g JOIN ubicazione u ON u.codice = g.ubicazione_codice "
+                    "WHERE g.articolo_codice = ? AND g.quantita > 0 ORDER BY (u.zona = ?), g.ubicazione_codice",
+                    (codice, ZONA_RISERVA)).fetchall()      # prima il prelievo, la riserva solo se non basta
+                for ubicazione, presente in ubicazioni:
+                    if residuo == 0:
+                        break
+                    prelevo = min(residuo, presente)
+                    conn.execute(
+                        "INSERT INTO movimento_magazzino (data_ora, tipo, articolo_codice, ubicazione_codice, quantita, "
+                        "riferimento, causale, operatore, origine) VALUES (?,?,?,?,?,?,?,?,?)",
+                        (adesso, "SCARICO", codice, ubicazione, -prelevo, etichetta, "Vendita al banco",
+                         OPERATORE_AGENTE, ORIGINE_AGENTE))
+                    self._carica_giacenza(conn, codice, ubicazione, -prelevo)
+                    prelievi.append(f"{ubicazione}: {prelevo}")
+                    residuo -= prelevo
+                stato = self._stato_scorta(conn, codice)
+                if stato != "OK":
+                    sotto.append(codice)
+                risultati.append(RigaVenduta(
+                    codice_articolo=codice, descrizione=art["descrizione"], quantita=quantita,
+                    unita_misura=art["unita_misura"], prelevata_da=", ".join(prelievi),
+                    giacenza_dopo=self._giacenza_totale(conn, codice), stato_scorta=stato))
+            return RisultatoVendita(riferimento=etichetta, righe=risultati, articoli_sotto_scorta=sotto or None)
 
     # ------------------------------------------------------------------ 8. registra_rettifica
     def registra_rettifica(self, codice_articolo: str, quantita: int, causale: str,

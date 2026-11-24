@@ -14,7 +14,8 @@ from tests.utili import RADICE, copia_database
 
 TOOL_LETTURA = {"cerca_articoli", "verifica_giacenza", "trova_alternative",
                 "articoli_sotto_scorta", "ordini_fornitore_aperti"}
-TOOL_SCRITTURA = {"crea_ordine_fornitore", "registra_carico_merce", "registra_rettifica"}
+TOOL_SCRITTURA = {"crea_ordine_fornitore", "registra_carico_merce", "registra_rettifica",
+                  "registra_vendita_banco"}
 
 
 class TestServerStdio(unittest.IsolatedAsyncioTestCase):
@@ -36,6 +37,7 @@ class TestServerStdio(unittest.IsolatedAsyncioTestCase):
         for nome in TOOL_SCRITTURA:
             self.assertFalse(tool[nome].annotations.read_only_hint, nome)
         self.assertTrue(tool["registra_rettifica"].annotations.destructive_hint)
+        self.assertTrue(tool["registra_vendita_banco"].annotations.destructive_hint)
         for t in tool.values():
             self.assertTrue(t.description and t.output_schema and t.input_schema["properties"], t.name)
 

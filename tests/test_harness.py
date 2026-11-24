@@ -62,7 +62,7 @@ class TestCicloBase(BaseHarness):
         ag = await self.agente([testo("ok")])
         await ag.esegui("Ciao")
         visti = {t.nome: t for t in self.provider.tool_visti}
-        self.assertEqual(len(visti), 8)
+        self.assertEqual(len(visti), 9)
         self.assertTrue(visti["verifica_giacenza"].sola_lettura)
         self.assertFalse(visti["registra_rettifica"].sola_lettura)
 
@@ -438,7 +438,7 @@ class TestRegistro(BaseHarness):
         self.assertTrue(all("durata_s" in r for r in righe if r["tipo"] in ("risposta_modello", "risultato_tool")))
         avvio = righe[0]
         self.assertEqual(sorted(avvio["tool_in_scrittura"]),
-                         ["crea_ordine_fornitore", "registra_carico_merce", "registra_rettifica"])
+                         ["crea_ordine_fornitore", "registra_carico_merce", "registra_rettifica", "registra_vendita_banco"])
 
     async def test_ogni_turno_ha_il_suo_numero_nel_registro(self):
         ag = await self.agente([testo("a"), testo("b")])

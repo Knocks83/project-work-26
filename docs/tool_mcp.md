@@ -14,6 +14,7 @@ Il server usa il trasporto **stdio** (`python -m mcp_server`) ed espone 8 tool. 
 | `crea_ordine_fornitore` | scrittura | sì | Crea un ordine di acquisto a un fornitore. |
 | `registra_carico_merce` | scrittura | sì | Registra l'arrivo della merce di un ordine fornitore già inviato: aumenta la giacenza e aggiorna l'ordine (PARZIALE o RICEVUTO). |
 | `registra_rettifica` | scrittura (distruttivo) | sì | Corregge la giacenza di un articolo con un movimento di rettifica inventariale (merce danneggiata, differenza di conteggio...). |
+| `registra_vendita_banco` | scrittura (distruttivo) | sì | Registra una vendita al banco: scarica dal magazzino la merce consegnata al cliente, con un movimento di scarico per ubicazione (prima il prelievo, poi la riserva). |
 
 ## `cerca_articoli`
 
@@ -552,6 +553,74 @@ Risposta:
   "stato_scorta": "OK",
   "causale": "Merce danneggiata"
 }
+```
+
+## `registra_vendita_banco`
+
+**Registra vendita al banco.** SCRIVE SUI DATI. Registra una vendita al banco: scarica dal magazzino la merce consegnata al cliente, con un movimento di scarico per ubicazione (prima il prelievo, poi la riserva). Tutto o niente: se un articolo non è disponibile nella quantità richiesta non viene scaricato nulla. Non emette fatture né gestisce incassi. La risposta segnala gli articoli rimasti sotto scorta.
+
+**Annotazioni MCP:** `readOnlyHint=false`, `destructiveHint=true`, `idempotentHint=false`
+
+**Effetti sui dati:** Inserisce un movimento SCARICO (origine AGENTE, riferimento `Banco - <cliente>`, causale `Vendita al banco`) per ogni ubicazione di prelievo e riduce `giacenza`. Tutto o niente: se una riga non è coperta non scrive nulla.
+
+**Parametri di ingresso**
+
+| Parametro | Tipo | Obbligatorio | Descrizione |
+| --- | --- | --- | --- |
+| `righe` | lista di {codice_articolo: string, quantita: integer} | sì | Articoli venduti e quantità, un articolo per riga. |
+| `riferimento` | string | no | Cliente o numero di scontrino/bolla, facoltativo (es. 'Rossi', 'scontrino 1234'). |
+
+**Uscita** (oggetto JSON strutturato)
+
+| Campo | Tipo | Descrizione |
+| --- | --- | --- |
+| `riferimento` | string |  |
+| `righe` | lista di {codice_articolo: string, descrizione: string, quantita: integer, unita_misura: string, prelevata_da: string, giacenza_dopo: integer, stato_scorta: OK | SOTTO_SCORTA | ESAURITO} |  |
+| `articoli_sotto_scorta` | lista di string | Codici degli articoli che dopo la vendita risultano sotto scorta o esauriti. |
+
+**Esempio di invocazione**
+
+```json
+{
+  "tool": "registra_vendita_banco",
+  "arguments": {
+    "righe": [
+      {
+        "codice_articolo": "MT-1PN-C16-VLT",
+        "quantita": 6
+      }
+    ],
+    "riferimento": "Rossi"
+  }
+}
+```
+
+Risposta:
+
+```json
+{
+  "riferimento": "Banco - Rossi",
+  "righe": [
+    {
+      "codice_articolo": "MT-1PN-C16-VLT",
+      "descrizione": "Interruttore magnetotermico 1P+N C16 6kA - Voltaris",
+      "quantita": 6,
+      "unita_misura": "PZ",
+      "prelevata_da": "A-01-1: 6",
+      "giacenza_dopo": 6,
+      "stato_scorta": "SOTTO_SCORTA"
+    }
+  ],
+  "articoli_sotto_scorta": [
+    "MT-1PN-C16-VLT"
+  ]
+}
+```
+
+Esempio di errore di business (il messaggio viene restituito al modello con `isError=true`):
+
+```text
+Error executing tool registra_vendita_banco: Di ID-2P-40-030-A-VLT ci sono solo 0 PZ: non si possono vendere 5. Nessuna riga della vendita è stata registrata; vendi al massimo 0 o usa trova_alternative.
 ```
 
 ## Gestione degli errori

@@ -16,14 +16,14 @@ from pydantic import Field
 
 from mcp_server.modelli import (ElencoOrdini, Giacenza, Ordine, RigaRichiesta, RisultatoAlternative,
                                 RisultatoCarico, RisultatoRettifica, RisultatoRicerca,
-                                RiepilogoSottoScorta)
+                                RisultatoVendita, RiepilogoSottoScorta)
 from mcp_server.servizi import ErroreMagazzino, MagazzinoService
 
 ISTRUZIONI = """\
 Sistema informativo di magazzino di Elettroforniture Sarde S.r.l., distributore all'ingrosso di materiale elettrico.
 Gli articoli hanno un codice (es. MT-1PN-C16-VLT); se l'operatore non lo fornisce, trovalo con cerca_articoli.
 Quantità in unità di misura dell'articolo: PZ pezzi, M metri, CF confezioni.
-I tool di scrittura (crea_ordine_fornitore, registra_carico_merce, registra_rettifica) modificano i dati:
+I tool di scrittura (crea_ordine_fornitore, registra_carico_merce, registra_rettifica, registra_vendita_banco) modificano i dati:
 usali solo su richiesta esplicita dell'operatore. Se un tool restituisce un errore, spiegalo all'operatore."""
 
 
@@ -165,6 +165,21 @@ def crea_server(servizio: Optional[MagazzinoService] = None) -> MCPServer:
         ubicazione: Annotated[Optional[str], Field(description="Ubicazione da rettificare (es. 'A-02-3'); se omessa, quella di prelievo.")] = None,
     ) -> RisultatoRettifica:
         return servizio.registra_rettifica(codice_articolo, quantita, causale, ubicazione)
+
+    @server.tool(
+        name="registra_vendita_banco", title="Registra vendita al banco",
+        description=("SCRIVE SUI DATI. Registra una vendita al banco: scarica dal magazzino la merce consegnata al cliente, "
+                     "con un movimento di scarico per ubicazione (prima il prelievo, poi la riserva). Tutto o niente: se "
+                     "un articolo non è disponibile nella quantità richiesta non viene scaricato nulla. Non emette fatture "
+                     "né gestisce incassi. La risposta segnala gli articoli rimasti sotto scorta."),
+        annotations=ToolAnnotations(title="Registra vendita al banco", readOnlyHint=False, destructiveHint=True,
+                                    idempotentHint=False, openWorldHint=False))
+    @_gestisci_errori
+    def registra_vendita_banco(
+        righe: Annotated[list[RigaRichiesta], Field(description="Articoli venduti e quantità, un articolo per riga.")],
+        riferimento: Annotated[Optional[str], Field(description="Cliente o numero di scontrino/bolla, facoltativo (es. 'Rossi', 'scontrino 1234').")] = None,
+    ) -> RisultatoVendita:
+        return servizio.registra_vendita_banco(righe, riferimento)
 
     return server
 

@@ -13,12 +13,14 @@ flowchart LR
         UC7(["UC7 Registrare carico<br/>di merce ricevuta"])
         UC8(["UC8 Registrare rettifica<br/>di giacenza"])
         UC9(["UC9 Confermare o rifiutare<br/>la scrittura"])
+        UC10(["UC10 Registrare vendita<br/>al banco"])
     end
 
-    op --- UC1 & UC2 & UC3 & UC4 & UC5 & UC6 & UC7 & UC8
+    op --- UC1 & UC2 & UC3 & UC4 & UC5 & UC6 & UC7 & UC8 & UC10
     UC6 -. include .-> UC9
     UC7 -. include .-> UC9
     UC8 -. include .-> UC9
+    UC10 -. include .-> UC9
     UC3 -. extend .-> UC1
     ag --- SIS
     op --- UC9

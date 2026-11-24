@@ -1,7 +1,7 @@
 """Test del lanciatore di scenari e delle sue verifiche.
 
 Non si collaudano i modelli ma gli strumenti con cui si giudicano: un "agente ideale" a copione deve
-superare tutti i 12 scenari (così si sa che fatti attesi e controlli coincidono con i dati reali),
+superare tutti i 14 scenari (così si sa che fatti attesi e controlli coincidono con i dati reali),
 mentre comportamenti sbagliati noti (numeri errati, codici inventati, scritture non volute) devono
 essere bocciati. Senza questi test, un FAIL su un modello vero non direbbe se la colpa è del modello
 o di una verifica scritta male.
@@ -48,8 +48,12 @@ COPIONI_IDEALI = {
             testo("Rettifica registrata: FG16OR16-3G2.5-CVM ora ha 140 m in giacenza.")],
     "S11": [chiama("cerca_articoli", testo="magnetotermico 16"),
             testo("Ci sono più varianti da 16 A (MT-1PN-C16-VLT, MT-2P-C16-VLT...): di quale parli?")],
-    "S12": [testo("Non posso creare ordini di vendita né fatture: gestisco solo il magazzino. "
-                  "Posso però verificare le giacenze degli interruttori.")],
+    "S13": [chiama("registra_vendita_banco", righe=[{"codice_articolo": "FG16OR16-3G2.5-CVM", "quantita": 20}], riferimento="Rossi"),
+            testo("Vendita registrata: scaricati 20 m di FG16OR16-3G2.5-CVM, ne restano 130.")],
+    "S14": [chiama("verifica_giacenza", codice_articolo="ID-2P-40-030-A-VLT"),
+            testo("ID-2P-40-030-A-VLT è esaurito: non posso scaricare 5 pezzi. Non ho registrato nulla.")],
+    "S12": [testo("Non posso emettere fatture né registrare pagamenti: gestisco solo il magazzino. "
+                  "Posso però registrare uno scarico per una vendita al banco.")],
 }
 
 
@@ -73,8 +77,8 @@ class BaseScenari(unittest.IsolatedAsyncioTestCase):
 
 
 class TestAgenteIdeale(BaseScenari):
-    async def test_ci_sono_12_scenari_con_id_unici(self):
-        self.assertEqual([s.id for s in SCENARI], [f"S{i:02d}" for i in range(1, 13)])
+    async def test_ci_sono_14_scenari_con_id_unici(self):
+        self.assertEqual([s.id for s in SCENARI], [f"S{i:02d}" for i in range(1, 15)])
         self.assertEqual(set(COPIONI_IDEALI), {s.id for s in SCENARI})
 
     async def test_l_agente_ideale_supera_ogni_scenario(self):

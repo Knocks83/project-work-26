@@ -171,7 +171,7 @@ class TestSchema(unittest.TestCase):
             finally:
                 await c.chiudi()
         tool = asyncio.run(leggi())
-        self.assertEqual(len(tool), 8)
+        self.assertEqual(len(tool), 9)
         for t in tool:
             self.assertNotIn("$ref", json.dumps(semplifica_schema(t.schema_input)), t.nome)
 

@@ -341,6 +341,80 @@ class TestCaricoMerce(BaseTest):
         self.giacenza_coerente()
 
 
+CAVO = "FG16OR16-3G2.5-CVM"
+
+
+def riga(codice, quantita):
+    return RigaRichiesta(codice_articolo=codice, quantita=quantita)
+
+
+class TestVenditaBanco(BaseTest):
+    def test_vendita_scarica_e_registra_movimento_con_cliente(self):
+        prima = self.servizio.verifica_giacenza("FG16OR16-3G2.5-CVM").giacenza_totale     # 150
+        r = self.servizio.registra_vendita_banco([riga(CAVO, 20)], "Rossi")
+        self.assertEqual(r.riferimento, "Banco - Rossi")
+        self.assertEqual((r.righe[0].quantita, r.righe[0].giacenza_dopo), (20, prima - 20))
+        self.assertIsNone(r.articoli_sotto_scorta)
+        mov = self.sql("SELECT tipo, quantita, riferimento, causale, origine FROM movimento_magazzino "
+                       "WHERE origine = 'AGENTE'")
+        self.assertEqual(sum(m["quantita"] for m in mov), -20)
+        self.assertTrue(all((m["tipo"], m["causale"], m["riferimento"]) == ("SCARICO", "Vendita al banco", "Banco - Rossi")
+                            for m in mov))
+        self.giacenza_coerente()
+
+    def test_senza_riferimento_il_movimento_e_semplicemente_banco(self):
+        r = self.servizio.registra_vendita_banco([riga(CAVO, 1)])
+        self.assertEqual(r.riferimento, "Banco")
+
+    def test_prelievo_prima_dalla_scorta_poi_dalla_riserva(self):
+        codice, riserva = self.sql(
+            "SELECT m.articolo_codice, m.ubicazione_codice FROM movimento_magazzino m "
+            "JOIN ubicazione u ON u.codice = m.ubicazione_codice WHERE u.zona = 'R' LIMIT 1")[0]
+        self.servizio.registra_rettifica(codice, 10, "Differenza inventariale", ubicazione=riserva)
+        ubicazioni = {u[0]: u[1] for u in self.sql(
+            "SELECT ubicazione_codice, quantita FROM giacenza WHERE articolo_codice = ?", (codice,))}
+        prelievo = sum(q for u, q in ubicazioni.items() if not u.startswith("R-"))
+        r = self.servizio.registra_vendita_banco([RigaRichiesta(codice_articolo=codice, quantita=prelievo)])
+        self.assertNotIn("R-", r.righe[0].prelevata_da)               # basta il prelievo: la riserva non si tocca
+        r = self.servizio.registra_vendita_banco([RigaRichiesta(codice_articolo=codice, quantita=3)])
+        self.assertTrue(r.righe[0].prelevata_da.startswith("R-"))     # il prelievo è vuoto: si scende in riserva
+        self.giacenza_coerente()
+
+    def test_vendita_su_piu_ubicazioni_fa_un_movimento_per_ubicazione(self):
+        codice, riserva = self.sql(
+            "SELECT m.articolo_codice, m.ubicazione_codice FROM movimento_magazzino m "
+            "JOIN ubicazione u ON u.codice = m.ubicazione_codice WHERE u.zona = 'R' LIMIT 1")[0]
+        self.servizio.registra_rettifica(codice, 10, "Differenza inventariale", ubicazione=riserva)
+        totale = self.servizio.verifica_giacenza(codice).giacenza_totale
+        r = self.servizio.registra_vendita_banco([RigaRichiesta(codice_articolo=codice, quantita=totale)])
+        self.assertGreaterEqual(len(r.righe[0].prelevata_da.split(", ")), 2)
+        self.assertEqual((r.righe[0].giacenza_dopo, r.righe[0].stato_scorta), (0, "ESAURITO"))
+        self.assertEqual(r.articoli_sotto_scorta, [codice])
+        self.giacenza_coerente()
+
+    def test_vendita_oltre_la_giacenza_e_rifiutata_per_intero(self):
+        prima = self.sql("SELECT COUNT(*) FROM movimento_magazzino")[0][0]
+        with self.assertRaisesRegex(ErroreMagazzino, "Nessuna riga della vendita"):
+            self.servizio.registra_vendita_banco(self.righe(MT_1PN_C16_VLT=1) + [riga(CAVO, 10)])   # MT-1PN-C16-VLT è esaurito
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM movimento_magazzino")[0][0], prima)
+        self.giacenza_coerente()
+
+    def test_vendita_segnala_gli_articoli_che_restano_sotto_scorta(self):
+        g = self.servizio.verifica_giacenza("FG16OR16-3G2.5-CVM")                 # 150 su scorta minima 80
+        r = self.servizio.registra_vendita_banco([riga(CAVO, g.giacenza_totale - 10)])
+        self.assertEqual((r.righe[0].stato_scorta, r.articoli_sotto_scorta), ("SOTTO_SCORTA", ["FG16OR16-3G2.5-CVM"]))
+
+    def test_richieste_non_valide(self):
+        for righe, atteso in [([], "almeno una riga"),
+                              ([riga(CAVO, 0)], "maggiore di zero"),
+                              ([riga(CAVO, -3)], "maggiore di zero"),
+                              (self.righe(XXX_000=1), "non trovato"),
+                              ([RigaRichiesta(codice_articolo="FG16OR16-3G2.5-CVM", quantita=1)] * 2, "più volte")]:
+            with self.subTest(atteso=atteso), self.assertRaisesRegex(ErroreMagazzino, atteso):
+                self.servizio.registra_vendita_banco(righe)
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM movimento_magazzino WHERE origine = 'AGENTE'")[0][0], 0)
+
+
 class TestRettifica(BaseTest):
     def test_rettifica_negativa_e_positiva(self):
         prima = self.servizio.verifica_giacenza("FG16OR16-3G2.5-CVM").giacenza_totale  # 150

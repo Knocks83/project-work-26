@@ -39,10 +39,14 @@ ESEMPI = [
      "aggiorna `quantita_ricevuta` e porta l'ordine a PARZIALE o RICEVUTO."),
     ("registra_rettifica", {"codice_articolo": "FG16OR16-3G2.5-CVM", "quantita": -10, "causale": "Merce danneggiata"},
      "Inserisce un movimento RETTIFICA (origine AGENTE) e modifica `giacenza` dell'ubicazione indicata."),
+    ("registra_vendita_banco", {"righe": [{"codice_articolo": "MT-1PN-C16-VLT", "quantita": 6}], "riferimento": "Rossi"},
+     "Inserisce un movimento SCARICO (origine AGENTE, riferimento `Banco - <cliente>`, causale `Vendita al banco`) per "
+     "ogni ubicazione di prelievo e riduce `giacenza`. Tutto o niente: se una riga non è coperta non scrive nulla."),
 ]
 ERRORI = [
     ("crea_ordine_fornitore", {"fornitore": "Tirrenica", "righe": [{"codice_articolo": "MT-1PN-C16-VLT", "quantita": 7}]}),
     ("registra_carico_merce", {"numero_ordine": "OF-2026-0181"}),
+    ("registra_vendita_banco", {"righe": [{"codice_articolo": "ID-2P-40-030-A-VLT", "quantita": 5}]}),
 ]
 
 
