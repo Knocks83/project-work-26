@@ -17,6 +17,7 @@ import tempfile
 import threading
 import time
 import unittest
+from datetime import date
 from pathlib import Path
 
 import uvicorn
@@ -316,7 +317,7 @@ class TestChiusuraConCtrlC(unittest.TestCase):
 
 
 class TestRigenerazioneReale(unittest.TestCase):
-    def test_il_seed_viene_rilanciato_con_la_data_di_riferimento_del_database(self):
+    def test_il_seed_viene_rilanciato_con_la_data_reale_se_non_se_ne_fissa_una(self):
         from contextlib import closing
         from backend.db import connect, leggi_data_riferimento
         from gui.app import rigenera_database
@@ -328,7 +329,7 @@ class TestRigenerazioneReale(unittest.TestCase):
             rigenera_database(db, None)
             with closing(connect(db)) as conn:
                 self.assertGreater(conn.execute("SELECT COUNT(*) FROM movimento_magazzino").fetchone()[0], prima)
-                self.assertEqual(leggi_data_riferimento(conn).isoformat(), DATA_RIFERIMENTO)
+                self.assertEqual(leggi_data_riferimento(conn), date.today())
 
 
 if __name__ == "__main__":

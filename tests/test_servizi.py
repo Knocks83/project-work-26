@@ -179,6 +179,19 @@ class TestLettura(BaseTest):
         self.assertEqual(self.servizio.articoli_sotto_scorta(limite=9999).mostrati, completo.mostrati)   # tetto massimo
         self.assertEqual(self.servizio.articoli_sotto_scorta(limite=0).mostrati, 1)
 
+    def test_la_data_di_lavoro_e_quella_reale_non_quella_di_creazione_del_database(self):
+        from unittest import mock
+        from datetime import date as d
+        servizio = MagazzinoService(db_file=self.db)             # il database è stato generato "il 6 novembre 2026"
+        with mock.patch.dict("os.environ", {}, clear=True):
+            self.assertEqual(servizio.oggi(), d.today())
+            self.assertEqual(servizio._adesso()[:10], d.today().isoformat())
+            o = servizio.crea_ordine_fornitore("Tirrenica", self.righe(MT_1PN_C16_VLT=12))
+            self.assertEqual(o.data_emissione, d.today().isoformat())
+        with mock.patch.dict("os.environ", {"MAGAZZINO_OGGI": "2027-01-15"}):
+            self.assertEqual(servizio.oggi(), d(2027, 1, 15))     # la variabile fissa la data (test, demo)
+        self.assertEqual(MagazzinoService(db_file=self.db, oggi=d(2026, 3, 1)).oggi(), d(2026, 3, 1))
+
     def test_risposte_compatte_senza_campi_vuoti_e_di_dimensione_contenuta(self):
         import json
         testo = self.servizio.articoli_sotto_scorta().model_dump_json()

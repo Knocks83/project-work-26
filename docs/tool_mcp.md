@@ -324,7 +324,7 @@ Risposta:
 
 ```json
 {
-  "totale": 1,
+  "totale": 2,
   "ordini": [
     {
       "numero": "OF-2026-0180",
@@ -409,8 +409,8 @@ Risposta:
 {
   "numero": "OF-2026-0182",
   "fornitore": "Tirrenica Distribuzione Elettrica S.p.A.",
-  "data_emissione": "2026-11-06",
-  "data_consegna_prevista": "2026-11-09",
+  "data_emissione": "2026-11-24",
+  "data_consegna_prevista": "2026-11-27",
   "stato": "INVIATO",
   "in_ritardo": false,
   "note": "Riordino magnetotermici",

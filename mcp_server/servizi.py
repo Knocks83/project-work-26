@@ -16,7 +16,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Iterator, Optional
 
-from backend.db import connect, db_path, leggi_data_riferimento
+from backend.db import connect, db_path
 from mcp_server.modelli import (Alternativa, ArticoloDaRiordinare, ArticoloTrovato, Disponibilita,
                                 ElencoOrdini, Giacenza, GruppoFornitore, Ordine, OrdineInArrivo,
                                 RigaCaricata, RigaOrdine, RigaRichiesta, RisultatoAlternative,
@@ -107,13 +107,16 @@ class MagazzinoService:
             conn.close()
 
     def oggi(self) -> date:
-        """Data corrente del sistema: parametro, variabile MAGAZZINO_OGGI, data del seed o orologio."""
+        """Data corrente: parametro, variabile MAGAZZINO_OGGI oppure orologio reale.
+
+        Non dipende dalla data in cui è stato generato il database: gli ordini creati e i movimenti
+        registrati portano sempre la data vera (salvo la data fissata per i test e gli scenari).
+        """
         if self._oggi:
             return self._oggi
         if os.environ.get("MAGAZZINO_OGGI"):
             return date.fromisoformat(os.environ["MAGAZZINO_OGGI"])
-        with self._lettura() as conn:
-            return leggi_data_riferimento(conn) or date.today()
+        return date.today()
 
     def _adesso(self) -> str:
         return datetime.combine(self.oggi(), datetime.now().time()).isoformat(timespec="seconds")

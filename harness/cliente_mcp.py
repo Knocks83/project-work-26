@@ -47,6 +47,8 @@ class ClienteMCP:
             env["MAGAZZINO_DB"] = os.environ["MAGAZZINO_DB"]
         if oggi:
             env["MAGAZZINO_OGGI"] = oggi
+        elif os.environ.get("MAGAZZINO_OGGI"):
+            env["MAGAZZINO_OGGI"] = os.environ["MAGAZZINO_OGGI"]
         return cls(StdioServerParameters(command=sys.executable, args=["-m", "mcp_server"],
                                          cwd=RADICE, env=env or None))
 

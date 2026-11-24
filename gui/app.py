@@ -26,7 +26,7 @@ from starlette.requests import Request
 from starlette.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from starlette.routing import Route
 
-from backend.db import connect, db_path, leggi_data_riferimento
+from backend.db import connect, db_path
 from harness.agente import LimitiAgente
 from harness.fornitori import NOMI, crea_provider
 from harness.provider import ErroreProvider, Provider
@@ -56,10 +56,6 @@ def _errore(messaggio: str, stato: int = 400) -> JSONResponse:
 
 def rigenera_database(percorso: Path, oggi: str | None) -> None:
     """Rigenera il database sintetico con lo stesso comando della documentazione (python -m backend.seed)."""
-    if oggi is None and percorso.is_file():
-        with closing(connect(percorso)) as conn:
-            data = leggi_data_riferimento(conn)
-            oggi = data.isoformat() if data else None
     comando = [sys.executable, "-m", "backend.seed", "--oggi", oggi or date.today().isoformat()]
     esito = subprocess.run(comando, cwd=RADICE, env={**os.environ, "MAGAZZINO_DB": str(percorso)},
                            capture_output=True, text=True, timeout=120)
@@ -195,7 +191,7 @@ def crea_app(config: Configurazione | None = None) -> Starlette:
 
     def leggi_magazzino() -> dict:
         with closing(connect(percorso_db)) as conn:
-            oggi = (date.fromisoformat(cfg.oggi) if cfg.oggi else None) or leggi_data_riferimento(conn) or date.today()
+            oggi = date.fromisoformat(cfg.oggi) if cfg.oggi else date.today()
             conteggi = {r["stato_scorta"]: r["n"] for r in conn.execute(
                 "SELECT stato_scorta, COUNT(*) AS n FROM v_situazione_scorte GROUP BY stato_scorta")}
             critici = [dict(r) for r in conn.execute(

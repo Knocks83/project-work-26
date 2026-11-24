@@ -10,6 +10,9 @@ from pathlib import Path
 RADICE = Path(__file__).resolve().parent.parent
 DATA_RIFERIMENTO = "2026-11-06"
 
+# i test girano su una data fissa, uguale a quella del seed (anche nei server MCP avviati come processi figli)
+os.environ["MAGAZZINO_OGGI"] = DATA_RIFERIMENTO
+
 _modello_db: Path | None = None
 
 

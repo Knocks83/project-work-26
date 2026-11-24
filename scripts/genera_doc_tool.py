@@ -165,6 +165,7 @@ def main() -> None:
         env.pop("MAGAZZINO_OGGI", None)
         subprocess.run([sys.executable, "-m", "backend.seed", "--oggi", "2026-11-06"], cwd=RADICE, env=env,
                        check=True, capture_output=True)
+        os.environ["MAGAZZINO_OGGI"] = "2026-11-06"      # data fissa: gli esempi della documentazione restano stabili
         testo = asyncio.run(_genera(db))
     USCITA.write_text(testo, encoding="utf-8")
     print(f"Scritto {USCITA.relative_to(RADICE)} ({len(testo.splitlines())} righe)")

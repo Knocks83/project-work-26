@@ -8,12 +8,14 @@ import re
 import sqlite3
 from contextlib import closing
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 
 from backend.db import connect
 from harness.agente import EsitoTurno, Stato
 from harness.registro import Registro
 from mcp_server.servizi import MagazzinoService
+from scenari.ambiente import DATA_RIFERIMENTO
 
 TOOL_SCRITTURA = {"crea_ordine_fornitore", "registra_carico_merce", "registra_rettifica"}
 MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre",
@@ -43,7 +45,7 @@ class Contesto:
             return conn.execute(query, params).fetchall()
 
     def servizio(self) -> MagazzinoService:
-        return MagazzinoService(db_file=self.db)
+        return MagazzinoService(db_file=self.db, oggi=date.fromisoformat(DATA_RIFERIMENTO))
 
     def chiamate(self, nome: str | None = None) -> list[dict]:
         """Chiamate ai tool richieste dal modello (anche se poi rifiutate o non valide)."""

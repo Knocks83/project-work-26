@@ -71,8 +71,11 @@ python -m scripts.genera_doc_tool
 Il server espone 8 tool; i 3 di scrittura (`crea_ordine_fornitore`, `registra_carico_merce`,
 `registra_rettifica`) sono annotati `readOnlyHint=false` e l'harness chiederà conferma prima di eseguirli.
 Documentazione completa con schemi ed esempi: [`docs/tool_mcp.md`](docs/tool_mcp.md).
-La data di riferimento per i ritardi è quella salvata nel database dal seed
-(sovrascrivibile con `MAGAZZINO_OGGI=AAAA-MM-GG`).
+La data di lavoro (emissione degli ordini, data dei movimenti, ordini in ritardo) è quella reale del
+giorno in cui si usa il server, non quella in cui è stato generato il database; si può fissare con
+`MAGAZZINO_OGGI=AAAA-MM-GG` (lo fanno test e scenari). Il seed genera storico e ordini relativi alla data
+di generazione: passati dei giorni, le consegne attese risultano in ritardo; per ripartire da dati freschi
+basta rigenerare il database.
 
 ### Harness agentico
 
