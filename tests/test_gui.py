@@ -127,6 +127,11 @@ class TestPaginaEMagazzino(BaseGui):
         _, html = self.srv.chiedi("GET", "/")
         self.assertNotIn("innerHTML", html)
 
+    def test_la_pagina_ha_la_ricerca_nel_pannello_del_magazzino(self):
+        _, html = self.srv.chiedi("GET", "/")
+        self.assertIn('id="cerca"', html)
+        self.assertIn("function filtra(", html)
+
     def test_situazione_del_magazzino(self):
         stato, m = self.srv.chiedi("GET", "/api/magazzino")
         self.assertEqual(stato, 200)

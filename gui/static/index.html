@@ -80,6 +80,8 @@ table.dati { width: 100%; border-collapse: collapse; font-size: 13px; } table.da
 table.dati td { padding: 5px 6px; border-bottom: 1px solid var(--bordo); vertical-align: top; } .num { text-align: right; font-variant-numeric: tabular-nums; }
 .cod { font-family: var(--mono); font-size: 12px; } .sotto { color: var(--tenue); font-size: 12px; }
 .badge { padding: 1px 8px; border-radius: 99px; font-size: 11.5px; white-space: nowrap; } .badge.ESAURITO, .badge.ritardo { background: var(--errore-bg); color: var(--errore); } .badge.SOTTO_SCORTA, .badge.BOZZA { background: var(--avviso-bg); color: var(--avviso); } .badge.INVIATO, .badge.PARZIALE, .badge.CARICO { background: var(--ok-bg); color: var(--ok); } .badge.AGENTE { background: var(--accento); color: var(--accento-testo); }
+.ricerca { padding: 8px 14px; border-bottom: 1px solid var(--bordo); display: flex; gap: 8px; align-items: center; }
+.ricerca input { flex: 1; width: auto; } .ricerca .conta { font-size: 12.5px; color: var(--tenue); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .errore-msg { color: var(--errore); padding: 8px 0; }
 </style>
 </head>
@@ -110,6 +112,7 @@ table.dati td { padding: 5px 6px; border-bottom: 1px solid var(--bordo); vertica
       <button data-tab="ordini" role="tab">Ordini aperti</button>
       <button data-tab="movimenti" role="tab">Movimenti</button>
     </div>
+    <div class="ricerca"><input type="text" id="cerca" placeholder="Cerca in questa scheda (codice, descrizione, fornitore…)" aria-label="Cerca nel magazzino" autocomplete="off"><span class="conta" id="conta"></span></div>
     <div id="pannello"></div>
   </section>
 </main>
@@ -121,7 +124,7 @@ const fmt = (n) => Number(n).toLocaleString("it-IT");
 const DATA = (iso) => iso ? new Date(iso).toLocaleDateString("it-IT", { day: "2-digit", month: "short", year: "numeric" }) : "";
 const ESEMPI = ["Ho 200 m di cavo 3G2,5 Cavimar?", "Ci sono ordini ai fornitori in ritardo?", "Cosa dobbiamo riordinare da Lucesud?",
   "Il magnetotermico MT-1PN-C16-VLT è esaurito: crea l'ordine al fornitore abituale con la quantità consigliata dal sistema."];
-let sorgente = null, tab = "scorte", datiMagazzino = null, occupata = false, attiva = false;
+let filtro = "", sorgente = null, tab = "scorte", datiMagazzino = null, occupata = false, attiva = false;
 let turno = null, totali = { entra: 0, esce: 0 };
 
 /* ------------------------------------------------------------------ testo dell'agente (markdown minimo, sicuro) */
@@ -221,7 +224,9 @@ function gestisci(ev) {
     case "turno_avviato": nuovoTurno(ev.richiesta); break;
     case "risposta_modello": passo(ev); break;
     case "risultato_tool": risultato(ev); break;
-    case "errore_provider": if (ev.attesa_s != null) { const t = assicuraTurno(); t.passi.append(el("div", "passo t", `⚠ ${String(ev.errore).slice(0, 140)} — nuovo tentativo tra ${Math.round(ev.attesa_s)} s`)); } break;
+    case "errore_provider": { const t = assicuraTurno(); const d = el("div", "passo");
+      const det = el("details"); det.append(el("summary", null, `⚠ errore del fornitore (tentativo ${ev.tentativo})` + (ev.attesa_s != null ? ` — nuovo tentativo tra ${Math.round(ev.attesa_s)} s` : " — definitivo")), el("pre", null, String(ev.errore)));
+      d.append(det); t.passi.append(d); t.passi.open = true; scorri(); break; }
     case "tool_non_valido": { const t = assicuraTurno(); t.passi.append(el("div", "passo t", `✗ chiamata scartata: ${ev.tool || ""} ${ev.motivo || ""} ${ev.dettaglio || ""}`)); break; }
     case "conferma_in_attesa": mostraConferma(ev); break;
     case "conferma_esito": chiusuraConferma(ev); break;
@@ -283,23 +288,35 @@ function tabella(intestazioni, righe, vuoto) {
 }
 function articolo(codice, descrizione) { const d = el("div"); d.append(el("div", "cod", codice), el("div", "sotto", descrizione)); return d; }
 function badge(testo, cls) { return el("span", "badge " + cls, testo.replace("_", " ").toLowerCase()); }
+const normalizza = (t) => String(t ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+/* ricerca solo lato client: ogni parola scritta deve comparire in almeno un campo della riga */
+function filtra(righe, campi) {
+  const parole = normalizza(filtro).split(/\s+/).filter(Boolean);
+  if (!parole.length) return righe;
+  return righe.filter((r) => { const testo = normalizza(campi(r).join(" ")); return parole.every((p) => testo.includes(p)); });
+}
 function disegnaPannello() {
   const p = $("pannello"); p.replaceChildren(); const m = datiMagazzino;
   if (!m) { p.append(el("div", "sotto", "Database non disponibile.")); return; }
   $("data").textContent = "data di riferimento " + DATA(m.data_riferimento);
+  const conta = (n, tot) => { $("conta").textContent = filtro.trim() ? `${fmt(n)} di ${fmt(tot)}` : ""; };
+  const nessuno = (cosa) => filtro.trim() ? `Nessun risultato per «${filtro.trim()}».` : cosa;
   if (tab === "scorte") {
+    const critici = filtra(m.critici, (a) => [a.codice, a.descrizione, a.fornitore, a.stato_scorta.replace("_", " ")]); conta(critici.length, m.critici.length);
     const c = el("div", "contatori");
     [["rosso", m.esauriti, "esauriti"], ["giallo", m.sotto_scorta, "sotto scorta"], ["", m.ok, `ok su ${fmt(m.articoli)}`]].forEach(([cl, n, et]) => { const x = el("div", "contatore " + cl); x.append(el("b", null, fmt(n)), el("span", null, et)); c.append(x); });
     p.append(c, tabella([["Articolo"], ["Giac.", 1], ["Min.", 1], ["In arrivo", 1], ["Stato"]],
-      m.critici.map((a) => [articolo(a.codice, a.descrizione), `${fmt(a.giacenza)} ${a.unita_misura}`, fmt(a.scorta_minima), a.in_arrivo ? fmt(a.in_arrivo) : "–", badge(a.stato_scorta, a.stato_scorta)]), "Nessun articolo critico."));
+      critici.map((a) => [articolo(a.codice, a.descrizione), `${fmt(a.giacenza)} ${a.unita_misura}`, fmt(a.scorta_minima), a.in_arrivo ? fmt(a.in_arrivo) : "–", badge(a.stato_scorta, a.stato_scorta)]), nessuno("Nessun articolo critico.")));
   } else if (tab === "ordini") {
+    const ordini = filtra(m.ordini_aperti, (o) => [o.numero, o.fornitore, o.stato, o.origine === "AGENTE" ? "agente creato dall'agente" : "", o.in_ritardo ? "in ritardo" : "", DATA(o.data_consegna_prevista)]); conta(ordini.length, m.ordini_aperti.length);
     p.append(tabella([["Ordine"], ["Consegna"], ["Stato"], ["Ricevuto", 1]],
-      m.ordini_aperti.map((o) => { const n = el("div"); n.append(el("div", "cod", o.numero), el("div", "sotto", o.fornitore + (o.origine === "AGENTE" ? " · creato dall'agente" : ""))); const s = el("div"); s.append(badge(o.stato, o.stato)); if (o.in_ritardo) { s.append(document.createTextNode(" "), badge("in ritardo", "ritardo")); }
-        return [n, DATA(o.data_consegna_prevista), s, `${fmt(o.ricevuto)}/${fmt(o.ordinato)}`]; }), "Nessun ordine aperto."));
+      ordini.map((o) => { const n = el("div"); n.append(el("div", "cod", o.numero), el("div", "sotto", o.fornitore + (o.origine === "AGENTE" ? " · creato dall'agente" : ""))); const s = el("div"); s.append(badge(o.stato, o.stato)); if (o.in_ritardo) { s.append(document.createTextNode(" "), badge("in ritardo", "ritardo")); }
+        return [n, DATA(o.data_consegna_prevista), s, `${fmt(o.ricevuto)}/${fmt(o.ordinato)}`]; }), nessuno("Nessun ordine aperto.")));
   } else {
+    const movimenti = filtra(m.movimenti, (x) => [x.articolo_codice, x.tipo, x.riferimento, x.causale, x.ubicazione_codice, x.origine === "AGENTE" ? "agente" : ""]); conta(movimenti.length, m.movimenti.length);
     p.append(tabella([["Quando"], ["Articolo"], ["Qtà", 1], ["Note"]],
-      m.movimenti.map((x) => { const q = el("span", null, (x.quantita > 0 ? "+" : "") + fmt(x.quantita)); const n = el("div"); n.append(el("div", null, x.tipo.toLowerCase() + (x.origine === "AGENTE" ? " · agente" : "")), el("div", "sotto", [x.riferimento, x.causale].filter(Boolean).join(" · ")));
-        return [new Date(x.data_ora).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }), el("span", "cod", x.articolo_codice), q, n]; }), "Nessun movimento."));
+      movimenti.map((x) => { const q = el("span", null, (x.quantita > 0 ? "+" : "") + fmt(x.quantita)); const n = el("div"); n.append(el("div", null, x.tipo.toLowerCase() + (x.origine === "AGENTE" ? " · agente" : "")), el("div", "sotto", [x.riferimento, x.causale].filter(Boolean).join(" · ")));
+        return [new Date(x.data_ora).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }), el("span", "cod", x.articolo_codice), q, n]; }), nessuno("Nessun movimento.")));
   }
 }
 async function caricaMagazzino() { const r = await api("/api/magazzino"); datiMagazzino = r.ok ? r.dati : null; disegnaPannello(); }
@@ -312,6 +329,8 @@ async function avvia() {
   $("nuova").onclick = nuovaSessione; $("azzera").onclick = azzera; $("invio").onsubmit = invia;
   $("testo").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("invio").requestSubmit(); } });
   $("testo").addEventListener("input", (e) => { e.target.style.height = "auto"; e.target.style.height = Math.min(e.target.scrollHeight, 140) + "px"; });
+  $("cerca").addEventListener("input", (e) => { filtro = e.target.value; disegnaPannello(); });
+  $("cerca").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.target.value = filtro = ""; disegnaPannello(); } });
   document.querySelectorAll(".tabs button").forEach((b) => b.onclick = () => { tab = b.dataset.tab; document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("attivo", x === b)); disegnaPannello(); });
   svuotaConversazione(); await caricaMagazzino();
   const s = (await api("/api/stato")).dati;   // se il browser viene ricaricato, riprende la sessione in corso
