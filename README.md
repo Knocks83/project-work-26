@@ -22,13 +22,16 @@ giacenze, scorte e ordini fornitore in linguaggio naturale.
 | 4 | Astrazione dal fornitore del modello: Ollama (`qwen3.5:4b`) e Groq, comando da terminale | ✅ completata |
 | 5 | 12 scenari di collaudo con verifiche automatiche e registri | ✅ lanciatore pronto, esecuzioni sui modelli reali in corso |
 | 6 | Diagrammi UML (casi d'uso, classi, sequenza) | ✅ |
-| 7 | Rapporto | ⏳ |
+| 7 | Interfaccia grafica web per l'harness (`python -m gui`) | ✅ |
+| 8 | Dockerizzazione dell'infrastruttura (app + Ollama) | ⏳ |
+| 9 | Rapporto | ⏳ |
 
 ## Requisiti
 
 - Python 3.10 o superiore
 - Base dati: solo libreria standard (`sqlite3`)
 - Server MCP e harness: SDK ufficiale `mcp`, `pydantic` e `jsonschema` (vedi `requirements.txt`)
+- Interfaccia web: `starlette` e `uvicorn` (installati insieme a `mcp`); nessun framework per il frontend
 
 ```bash
 pip install -r requirements.txt
@@ -104,6 +107,27 @@ dei limiti nella console): ogni richiesta dell'agente invia circa 2 500-3 000 to
 può dover aspettare. Quando il fornitore risponde 429 l'agente attende il tempo indicato (fino a 90 s, poi si ferma)
 e lo segnala a video. Il modello predefinito di Groq è `openai/gpt-oss-120b`.
 
+## Interfaccia grafica
+
+```bash
+python -m backend.seed --oggi 2026-11-06     # una volta, per creare il database
+python -m gui                                # poi apri http://127.0.0.1:8000
+```
+
+Pagina unica servita da Starlette (nessuna dipendenza nuova, nessun passo di build). A sinistra la conversazione con
+l'agente: ogni richiesta mostra i **passi** (chiamate ai tool con parametri e risultati, token e tempi di ogni passo,
+attese per i limiti del fornitore) e la risposta finale con stato, token e durata. Quando l'agente vuole scrivere
+sul database compare la **richiesta di conferma** con i parametri esatti: Approva o Rifiuta (con motivo). A destra la
+situazione del magazzino, che si aggiorna a ogni turno: scorte critiche, ordini aperti (con quelli in ritardo e quelli
+creati dall'agente) e ultimi movimenti. In alto si sceglie il fornitore del modello (Ollama o Groq, che serve la chiave
+nel `.env`) e il nome del modello, si avvia una nuova sessione o si **azzera il database** per ripartire dai dati di prova.
+
+Ricaricando la pagina la sessione in corso riprende con tutta la cronologia. I registri JSON Lines vanno in `logs/`
+come con il comando da terminale. L'interfaccia non ha autenticazione e ascolta solo su `127.0.0.1`
+(`--host 0.0.0.0` per esporla, ad esempio dentro un container).
+
+![Interfaccia web](docs/gui.png)
+
 ## Scenari di collaudo
 
 12 scenari (`scenari/definizioni.py`): 6 di sola lettura, 2 di riordino (conferma data e negata), carico merce,
@@ -157,6 +181,12 @@ tests/
   test_harness.py     test dell'agente: ciclo, limiti, errori, conferme, registro
   test_provider.py    test dei fornitori con un server HTTP locale finto
   test_scenari.py     test del lanciatore: agente ideale e comportamenti sbagliati
+  test_gui.py         test dell'interfaccia web: server vero, flusso di eventi, conferme
+gui/
+  app.py              API e flusso di eventi (SSE), pannello magazzino, azzeramento del database
+  sessione.py         sessione: agente, registro e conferme date dal browser
+  static/index.html   interfaccia (HTML, CSS e JavaScript in un solo file)
+  __main__.py         comando da terminale: python -m gui
 scenari/
   definizioni.py      i 12 scenari: richieste, conferme previste, verifiche
   verifiche.py        controlli generali e strumenti di verifica (numeri, date, codici, impronta del database)
@@ -169,6 +199,7 @@ docs/
   tool_mcp.md         documentazione dei tool (generata)
   er_diagram.mmd      diagramma ER (sorgente Mermaid)
   er_diagram.png      diagramma ER renderizzato
+  gui.png             schermata dell'interfaccia web
   uml_casi_uso.mmd/png  UML: diagramma dei casi d'uso
   uml_classi.mmd/png    UML: diagramma delle classi (harness, provider, server MCP)
   uml_sequenza.mmd/png  UML: sequenza di una richiesta con scrittura confermata

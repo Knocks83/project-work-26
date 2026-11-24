@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agente di magazzino · Elettroforniture Sarde</title>
+<style>
+:root {
+  --bg: #f6f5f1; --pannello: #ffffff; --bordo: #dcd9cf; --testo: #1f2430; --tenue: #6b7080;
+  --accento: #1f5fbf; --accento-testo: #ffffff; --ok: #2e7d4f; --avviso: #b26a00; --errore: #b3261e;
+  --ok-bg: #e4f3ea; --avviso-bg: #fdf0d9; --errore-bg: #fbe5e3; --codice-bg: #efede6;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #14161b; --pannello: #1c1f26; --bordo: #323744; --testo: #e6e8ee; --tenue: #9aa1b2;
+    --accento: #6aa3ff; --accento-testo: #0b1220; --ok: #6fcf97; --avviso: #f2b04c; --errore: #ff8a80;
+    --ok-bg: #1d3327; --avviso-bg: #3a2d14; --errore-bg: #3b1f1d; --codice-bg: #262a34; }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--testo); font: 15px/1.45 var(--font); display: flex; flex-direction: column; }
+header { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; padding: 10px 18px; background: var(--pannello); border-bottom: 1px solid var(--bordo); }
+header h1 { font-size: 16px; margin: 0; font-weight: 650; }
+header h1 small { color: var(--tenue); font-weight: 400; }
+.comandi { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-left: auto; }
+select, input[type=text], textarea, button { font: inherit; color: inherit; }
+select, input[type=text] { background: var(--bg); border: 1px solid var(--bordo); border-radius: 6px; padding: 5px 8px; }
+input[type=text] { width: 190px; }
+button { background: var(--bg); border: 1px solid var(--bordo); border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accento); }
+button.primario { background: var(--accento); color: var(--accento-testo); border-color: var(--accento); font-weight: 600; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+button.pericolo:hover:not(:disabled) { border-color: var(--errore); color: var(--errore); }
+.pillola { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 99px; font-size: 13px; background: var(--codice-bg); color: var(--tenue); }
+.pillola i { width: 8px; height: 8px; border-radius: 50%; background: var(--tenue); display: inline-block; }
+.pillola.on i { background: var(--ok); } .pillola.lavora i { background: var(--avviso); animation: pulsa 1s infinite; } .pillola.off i { background: var(--errore); }
+@keyframes pulsa { 50% { opacity: .25; } }
+main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); gap: 14px; padding: 14px 18px; }
+@media (max-width: 960px) { main { grid-template-columns: 1fr; overflow: auto; } }
+section.colonna { background: var(--pannello); border: 1px solid var(--bordo); border-radius: 10px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.titolo { padding: 9px 14px; border-bottom: 1px solid var(--bordo); font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--tenue); display: flex; align-items: center; gap: 12px; }
+.titolo .destra { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 400; font-variant-numeric: tabular-nums; }
+#conversazione { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 14px; }
+.vuoto { color: var(--tenue); text-align: center; margin: auto; max-width: 440px; }
+.vuoto h2 { color: var(--testo); font-size: 17px; margin: 0 0 6px; }
+.esempi { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 12px; }
+.esempi button { font-size: 13px; border-radius: 99px; }
+.turno { display: flex; flex-direction: column; gap: 8px; }
+.operatore { align-self: flex-end; max-width: 85%; background: var(--accento); color: var(--accento-testo); padding: 8px 12px; border-radius: 14px 14px 3px 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.agente { align-self: flex-start; max-width: 92%; background: var(--bg); border: 1px solid var(--bordo); padding: 10px 14px; border-radius: 14px 14px 14px 3px; overflow-wrap: anywhere; }
+.agente.errore { border-color: var(--errore); background: var(--errore-bg); }
+.agente.avviso { border-color: var(--avviso); background: var(--avviso-bg); }
+.agente p { margin: 0 0 8px; } .agente p:last-child { margin-bottom: 0; } .agente ul, .agente ol { margin: 4px 0 8px; padding-left: 22px; }
+.agente code { font-family: var(--mono); font-size: .92em; background: var(--codice-bg); padding: 1px 5px; border-radius: 4px; }
+.agente table { border-collapse: collapse; margin: 6px 0; font-size: 13.5px; } .agente th, .agente td { border: 1px solid var(--bordo); padding: 3px 8px; text-align: left; }
+.meta { font-size: 12.5px; color: var(--tenue); font-variant-numeric: tabular-nums; margin-top: 6px; }
+details.passi { align-self: stretch; border: 1px dashed var(--bordo); border-radius: 8px; padding: 4px 10px; font-size: 13.5px; }
+details.passi summary { cursor: pointer; color: var(--tenue); padding: 3px 0; }
+.passo { padding: 5px 0; border-top: 1px solid var(--bordo); } .passo:first-of-type { border-top: 0; }
+.passo .t { color: var(--tenue); font-size: 12.5px; }
+.passo .chiamata { font-family: var(--mono); font-size: 12.5px; background: var(--codice-bg); border-radius: 6px; padding: 4px 8px; margin: 3px 0; overflow-wrap: anywhere; }
+.passo .chiamata b { color: var(--accento); } .passo .chiamata.scrive b { color: var(--avviso); }
+.passo .esito { font-size: 12.5px; margin: 2px 0 0 10px; color: var(--ok); } .passo .esito.ko { color: var(--errore); }
+.passo .esito pre { margin: 3px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--tenue); max-height: 160px; overflow: auto; font: 12px var(--mono); }
+.conferma { align-self: stretch; border: 2px solid var(--avviso); background: var(--avviso-bg); border-radius: 10px; padding: 12px 14px; }
+.conferma.distruttiva { border-color: var(--errore); background: var(--errore-bg); }
+.conferma h3 { margin: 0 0 4px; font-size: 14px; } .conferma pre { margin: 6px 0; padding: 8px; background: var(--pannello); border-radius: 6px; font: 12.5px var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.conferma .azioni { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .conferma input[type=text] { flex: 1; min-width: 160px; width: auto; }
+.conferma.chiusa { opacity: .75; border-width: 1px; }
+form#invio { display: flex; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--bordo); }
+textarea { flex: 1; resize: none; background: var(--bg); border: 1px solid var(--bordo); border-radius: 8px; padding: 8px 10px; min-height: 42px; max-height: 140px; }
+textarea:focus, input:focus, select:focus { outline: 2px solid var(--accento); outline-offset: -1px; }
+.tabs { display: flex; border-bottom: 1px solid var(--bordo); } .tabs button { flex: 1; border: 0; border-radius: 0; background: none; padding: 9px 4px; color: var(--tenue); border-bottom: 2px solid transparent; }
+.tabs button.attivo { color: var(--testo); border-bottom-color: var(--accento); font-weight: 600; }
+#pannello { flex: 1; overflow: auto; padding: 12px 14px; }
+.contatori { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.contatore { background: var(--bg); border-radius: 8px; padding: 8px 10px; } .contatore b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; } .contatore span { font-size: 12.5px; color: var(--tenue); }
+.contatore.rosso b { color: var(--errore); } .contatore.giallo b { color: var(--avviso); }
+table.dati { width: 100%; border-collapse: collapse; font-size: 13px; } table.dati th { text-align: left; color: var(--tenue); font-weight: 500; padding: 4px 6px; border-bottom: 1px solid var(--bordo); position: sticky; top: 0; background: var(--pannello); }
+table.dati td { padding: 5px 6px; border-bottom: 1px solid var(--bordo); vertical-align: top; } .num { text-align: right; font-variant-numeric: tabular-nums; }
+.cod { font-family: var(--mono); font-size: 12px; } .sotto { color: var(--tenue); font-size: 12px; }
+.badge { padding: 1px 8px; border-radius: 99px; font-size: 11.5px; white-space: nowrap; } .badge.ESAURITO, .badge.ritardo { background: var(--errore-bg); color: var(--errore); } .badge.SOTTO_SCORTA, .badge.BOZZA { background: var(--avviso-bg); color: var(--avviso); } .badge.INVIATO, .badge.PARZIALE, .badge.CARICO { background: var(--ok-bg); color: var(--ok); } .badge.AGENTE { background: var(--accento); color: var(--accento-testo); }
+.errore-msg { color: var(--errore); padding: 8px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Agente di magazzino <small>· Elettroforniture Sarde S.r.l.</small></h1>
+  <span id="stato" class="pillola off"><i></i><span>nessuna sessione</span></span>
+  <div class="comandi">
+    <label>Modello&nbsp;<select id="fornitore" aria-label="Fornitore del modello"></select></label>
+    <input type="text" id="modello" placeholder="modello (predefinito)" aria-label="Nome del modello">
+    <button id="nuova" class="primario">Nuova sessione</button>
+    <button id="azzera" class="pericolo" title="Rigenera il database di prova e chiude la sessione">Azzera database</button>
+  </div>
+</header>
+<main>
+  <section class="colonna">
+    <div class="titolo">Conversazione <span class="destra" id="totali"></span></div>
+    <div id="conversazione" aria-live="polite"></div>
+    <form id="invio">
+      <textarea id="testo" rows="1" placeholder="Scrivi una richiesta, es. «Cosa dobbiamo riordinare da Lucesud?»" disabled></textarea>
+      <button class="primario" id="invia" disabled>Invia</button>
+    </form>
+  </section>
+  <section class="colonna">
+    <div class="titolo">Magazzino <span class="destra" id="data"></span></div>
+    <div class="tabs" role="tablist">
+      <button class="attivo" data-tab="scorte" role="tab">Scorte critiche</button>
+      <button data-tab="ordini" role="tab">Ordini aperti</button>
+      <button data-tab="movimenti" role="tab">Movimenti</button>
+    </div>
+    <div id="pannello"></div>
+  </section>
+</main>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, testo) => { const e = document.createElement(tag); if (cls) e.className = cls; if (testo != null) e.textContent = testo; return e; };
+const fmt = (n) => Number(n).toLocaleString("it-IT");
+const DATA = (iso) => iso ? new Date(iso).toLocaleDateString("it-IT", { day: "2-digit", month: "short", year: "numeric" }) : "";
+const ESEMPI = ["Ho 200 m di cavo 3G2,5 Cavimar?", "Ci sono ordini ai fornitori in ritardo?", "Cosa dobbiamo riordinare da Lucesud?",
+  "Il magnetotermico MT-1PN-C16-VLT è esaurito: crea l'ordine al fornitore abituale con la quantità consigliata dal sistema."];
+let sorgente = null, tab = "scorte", datiMagazzino = null, occupata = false, attiva = false;
+let turno = null, totali = { entra: 0, esce: 0 };
+
+/* ------------------------------------------------------------------ testo dell'agente (markdown minimo, sicuro) */
+function inline(testo) {
+  const frag = document.createDocumentFragment();
+  testo.split(/(`[^`]+`|\*\*[^*]+\*\*)/).forEach((p) => {
+    if (!p) return;
+    if (p.startsWith("`")) frag.append(el("code", null, p.slice(1, -1)));
+    else if (p.startsWith("**")) frag.append(el("strong", null, p.slice(2, -2)));
+    else frag.append(document.createTextNode(p));
+  });
+  return frag;
+}
+function markdown(testo) {
+  const radice = document.createElement("div"); const righe = testo.replace(/\r/g, "").split("\n"); let i = 0;
+  while (i < righe.length) {
+    const r = righe[i];
+    if (!r.trim()) { i++; continue; }
+    if (/^\s*[-*] /.test(r) || /^\s*\d+[.)] /.test(r)) {
+      const ordinata = /^\s*\d/.test(r), lista = el(ordinata ? "ol" : "ul");
+      while (i < righe.length && (/^\s*[-*] /.test(righe[i]) || /^\s*\d+[.)] /.test(righe[i]))) { const li = el("li"); li.append(inline(righe[i].replace(/^\s*([-*]|\d+[.)]) /, ""))); lista.append(li); i++; }
+      radice.append(lista); continue;
+    }
+    if (r.includes("|") && i + 1 < righe.length && /^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(righe[i + 1])) {
+      const t = el("table"); const celle = (x) => x.trim().replace(/^\||\|$/g, "").split("|");
+      const th = el("tr"); celle(r).forEach((c) => { const h = el("th"); h.append(inline(c.trim())); th.append(h); }); t.append(th); i += 2;
+      while (i < righe.length && righe[i].includes("|")) { const tr = el("tr"); celle(righe[i]).forEach((c) => { const d = el("td"); d.append(inline(c.trim())); tr.append(d); }); t.append(tr); i++; }
+      radice.append(t); continue;
+    }
+    const par = []; while (i < righe.length && righe[i].trim() && !/^\s*([-*]|\d+[.)]) /.test(righe[i])) par.push(righe[i++]);
+    const p = el("p"); par.forEach((x, k) => { if (k) p.append(document.createElement("br")); p.append(inline(x)); }); radice.append(p);
+  }
+  return radice;
+}
+
+/* ------------------------------------------------------------------ conversazione */
+function scorri() { const c = $("conversazione"); c.scrollTop = c.scrollHeight; }
+function svuotaConversazione() {
+  const c = $("conversazione"); c.replaceChildren(); turno = null; totali = { entra: 0, esce: 0 }; aggiornaTotali();
+  const v = el("div", "vuoto"); v.append(el("h2", null, "Chiedi qualcosa al magazzino"),
+    el("div", null, "L'agente legge giacenze e ordini; prima di scrivere sul database ti chiede sempre conferma."));
+  const e = el("div", "esempi"); ESEMPI.forEach((t) => { const b = el("button", null, t.length > 52 ? t.slice(0, 50) + "…" : t); b.type = "button"; b.title = t; b.onclick = () => { $("testo").value = t; $("testo").focus(); }; e.append(b); });
+  v.append(e); c.append(v);
+}
+function aggiornaTotali() { $("totali").textContent = totali.entra || totali.esce ? `token sessione: ${fmt(totali.entra)} in + ${fmt(totali.esce)} out` : ""; }
+function nuovoTurno(richiesta) {
+  const vuoto = document.querySelector("#conversazione .vuoto"); if (vuoto) vuoto.remove();
+  const t = el("div", "turno"); t.append(el("div", "operatore", richiesta));
+  const passi = el("details", "passi"); passi.open = true; passi.append(el("summary", null, "Passi dell'agente")); t.append(passi);
+  $("conversazione").append(t); turno = { radice: t, passi, conta: 0, passoCorrente: null, chiamate: {} }; scorri();
+}
+function assicuraTurno() { if (!turno) nuovoTurno("(richiesta precedente)"); return turno; }
+function passo(ev) {
+  const t = assicuraTurno(); const d = el("div", "passo");
+  d.append(el("div", "t", `Passo ${ev.iterazione} · token ${fmt(ev.token_input)}+${fmt(ev.token_output)}${ev.token_stimati ? " (stimati)" : ""} · ${ev.durata_s} s`));
+  if (ev.testo && ev.chiamate.length) d.append(el("div", "t", "«" + ev.testo.slice(0, 300) + (ev.testo.length > 300 ? "…" : "") + "»"));
+  ev.chiamate.forEach((c) => {
+    const riga = el("div", "chiamata" + (SCRITTURA.has(c.tool) ? " scrive" : "")); riga.append(el("b", null, c.tool), document.createTextNode(" " + JSON.stringify(c.argomenti)));
+    d.append(riga); t.chiamate[c.id] = d;
+  });
+  t.passi.append(d); t.passoCorrente = d; scorri();
+}
+function risultato(ev) {
+  const t = assicuraTurno(); const d = t.chiamate[ev.id] || t.passoCorrente || t.passi;
+  const riga = el("div", "esito" + (ev.errore ? " ko" : ""), `${ev.errore ? "✗" : "✓"} ${ev.tool}: ${ev.esito} (${ev.caratteri} caratteri, ${ev.durata_s} s)`);
+  const pre = el("pre", null, ev.risultato.length > 600 ? ev.risultato.slice(0, 600) + "…" : ev.risultato);
+  const det = el("details"); det.append(el("summary", null, "dettaglio"), pre); riga.append(det); d.append(riga); scorri();
+}
+function chiusuraConferma(ev) {
+  const c = document.querySelector(".conferma:not(.chiusa)"); if (!c) return;
+  c.classList.add("chiusa"); c.querySelector(".azioni").replaceChildren(el("b", null, ev.approvata ? "✓ Approvata" : "✗ Rifiutata" + (ev.motivo ? `: ${ev.motivo}` : "")));
+}
+const SCRITTURA = new Set(["crea_ordine_fornitore", "registra_carico_merce", "registra_rettifica"]);
+const ETICHETTE = { crea_ordine_fornitore: "Creare un ordine al fornitore", registra_carico_merce: "Registrare il carico di merce ricevuta", registra_rettifica: "Registrare una rettifica di giacenza" };
+function mostraConferma(ev) {
+  const t = assicuraTurno(); const c = el("div", "conferma" + (ev.distruttivo ? " distruttiva" : ""));
+  c.append(el("h3", null, ev.distruttivo ? "Conferma richiesta · operazione correttiva" : "Conferma richiesta · scrittura sul database"));
+  c.append(el("div", null, ETICHETTE[ev.tool] || ev.tool), el("pre", null, ev.tool + "\n" + JSON.stringify(ev.argomenti, null, 2)));
+  const azioni = el("div", "azioni"); const motivo = el("input"); motivo.type = "text"; motivo.placeholder = "Motivo del rifiuto (facoltativo)";
+  const si = el("button", "primario", "Approva"), no = el("button", null, "Rifiuta");
+  const invia = (approvata) => { si.disabled = no.disabled = true; fetch("/api/conferma", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ approvata, motivo: motivo.value }) }); };
+  si.onclick = () => invia(true); no.onclick = () => invia(false); azioni.append(si, no, motivo); c.append(azioni);
+  t.radice.append(c); scorri(); si.focus();
+}
+function risposta(ev) {
+  const t = assicuraTurno(); t.passi.open = false;
+  const stato = ev.stato; const ok = stato === "COMPLETATO";
+  const box = el("div", "agente" + (ok ? "" : stato === "ERRORE_PROVIDER" || stato === "SERVER_NON_DISPONIBILE" ? " errore" : " avviso"));
+  box.append(markdown(ev.risposta || "(nessuna risposta)"));
+  box.append(el("div", "meta", `${stato} · ${ev.iterazioni} iterazioni · ${ev.chiamate_tool} tool · token ${fmt(ev.token_input)}+${fmt(ev.token_output)} · ${ev.durata_s} s`));
+  t.radice.append(box); totali.entra += ev.token_input; totali.esce += ev.token_output; aggiornaTotali(); scorri();
+}
+
+/* ------------------------------------------------------------------ flusso di eventi */
+function gestisci(ev) {
+  switch (ev.tipo) {
+    case "turno_avviato": nuovoTurno(ev.richiesta); break;
+    case "risposta_modello": passo(ev); break;
+    case "risultato_tool": risultato(ev); break;
+    case "errore_provider": if (ev.attesa_s != null) { const t = assicuraTurno(); t.passi.append(el("div", "passo t", `⚠ ${String(ev.errore).slice(0, 140)} — nuovo tentativo tra ${Math.round(ev.attesa_s)} s`)); } break;
+    case "tool_non_valido": { const t = assicuraTurno(); t.passi.append(el("div", "passo t", `✗ chiamata scartata: ${ev.tool || ""} ${ev.motivo || ""} ${ev.dettaglio || ""}`)); break; }
+    case "conferma_in_attesa": mostraConferma(ev); break;
+    case "conferma_esito": chiusuraConferma(ev); break;
+    case "turno_concluso": risposta(ev); break;
+    case "errore_interno": { const t = assicuraTurno(); const b = el("div", "agente errore", "Errore interno: " + ev.dettaglio); t.radice.append(b); break; }
+    case "turno_terminato": occupata = false; turno = null; aggiornaStato(); caricaMagazzino(); break;
+  }
+}
+function ascolta(da) {
+  if (sorgente) sorgente.close();
+  sorgente = new EventSource("/api/eventi?da=" + da);
+  sorgente.onmessage = (m) => gestisci(JSON.parse(m.data));
+  sorgente.addEventListener("chiusa", () => { sorgente.close(); sorgente = null; attiva = false; occupata = false; aggiornaStato(); });
+}
+
+/* ------------------------------------------------------------------ stato e controlli */
+function aggiornaStato(s) {
+  if (s) { attiva = s.attiva; occupata = s.occupata; if (s.attiva) $("stato").dataset.nome = `${s.provider} / ${s.modello}`; }
+  const p = $("stato"); const lavora = attiva && occupata;
+  p.className = "pillola " + (!attiva ? "off" : lavora ? "lavora" : "on");
+  p.lastChild.textContent = !attiva ? "nessuna sessione" : `${p.dataset.nome}${lavora ? " · al lavoro…" : ""}`;
+  $("testo").disabled = $("invia").disabled = !attiva || lavora;
+  if (attiva && !lavora && document.activeElement === document.body) $("testo").focus();
+}
+async function api(percorso, corpo) {
+  const r = await fetch(percorso, corpo === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+  let dati = {}; try { dati = await r.json(); } catch (_) {}
+  return { ok: r.ok, stato: r.status, dati };
+}
+function avviso(testo) { const t = el("div", "turno"); t.append(el("div", "agente avviso", testo)); $("conversazione").append(t); scorri(); }
+async function nuovaSessione() {
+  $("nuova").disabled = true; svuotaConversazione();
+  const f = $("fornitore"); const r = await api("/api/sessione", { provider: f.value, modello: $("modello").value });
+  $("nuova").disabled = false;
+  if (!r.ok && !r.dati.attiva) { attiva = false; aggiornaStato(); avviso(r.dati.errore || "Impossibile avviare la sessione."); return; }
+  if (!r.ok) { aggiornaStato(r.dati); avviso(r.dati.errore); return; }
+  aggiornaStato(r.dati); ascolta(0); $("testo").focus();
+}
+async function invia(e) {
+  e.preventDefault(); const testo = $("testo").value.trim(); if (!testo || !attiva || occupata) return;
+  occupata = true; aggiornaStato(); const r = await api("/api/messaggio", { testo });
+  if (!r.ok) { occupata = false; aggiornaStato(); avviso(r.dati.errore || "Richiesta non accettata."); return; }
+  $("testo").value = ""; $("testo").style.height = "";
+}
+async function azzera() {
+  if (!confirm("Rigenerare il database di prova? Gli ordini e i movimenti creati finora andranno persi e la sessione verrà chiusa.")) return;
+  $("azzera").disabled = true; if (sorgente) { sorgente.close(); sorgente = null; }
+  const r = await api("/api/database/azzera", {}); $("azzera").disabled = false; attiva = false; occupata = false; aggiornaStato(); svuotaConversazione();
+  if (!r.ok) avviso(r.dati.errore || "Azzeramento non riuscito."); else avviso("Database rigenerato. Avvia una nuova sessione.");
+  caricaMagazzino();
+}
+
+/* ------------------------------------------------------------------ pannello magazzino */
+function tabella(intestazioni, righe, vuoto) {
+  if (!righe.length) return el("div", "sotto", vuoto);
+  const t = el("table", "dati"); const h = el("tr"); intestazioni.forEach(([n, num]) => h.append(el("th", num ? "num" : null, n))); t.append(h);
+  righe.forEach((celle) => { const tr = el("tr"); celle.forEach((c, k) => { const td = el("td", intestazioni[k][1] ? "num" : null); if (c instanceof Node) td.append(c); else td.textContent = c; tr.append(td); }); t.append(tr); });
+  return t;
+}
+function articolo(codice, descrizione) { const d = el("div"); d.append(el("div", "cod", codice), el("div", "sotto", descrizione)); return d; }
+function badge(testo, cls) { return el("span", "badge " + cls, testo.replace("_", " ").toLowerCase()); }
+function disegnaPannello() {
+  const p = $("pannello"); p.replaceChildren(); const m = datiMagazzino;
+  if (!m) { p.append(el("div", "sotto", "Database non disponibile.")); return; }
+  $("data").textContent = "data di riferimento " + DATA(m.data_riferimento);
+  if (tab === "scorte") {
+    const c = el("div", "contatori");
+    [["rosso", m.esauriti, "esauriti"], ["giallo", m.sotto_scorta, "sotto scorta"], ["", m.ok, `ok su ${fmt(m.articoli)}`]].forEach(([cl, n, et]) => { const x = el("div", "contatore " + cl); x.append(el("b", null, fmt(n)), el("span", null, et)); c.append(x); });
+    p.append(c, tabella([["Articolo"], ["Giac.", 1], ["Min.", 1], ["In arrivo", 1], ["Stato"]],
+      m.critici.map((a) => [articolo(a.codice, a.descrizione), `${fmt(a.giacenza)} ${a.unita_misura}`, fmt(a.scorta_minima), a.in_arrivo ? fmt(a.in_arrivo) : "–", badge(a.stato_scorta, a.stato_scorta)]), "Nessun articolo critico."));
+  } else if (tab === "ordini") {
+    p.append(tabella([["Ordine"], ["Consegna"], ["Stato"], ["Ricevuto", 1]],
+      m.ordini_aperti.map((o) => { const n = el("div"); n.append(el("div", "cod", o.numero), el("div", "sotto", o.fornitore + (o.origine === "AGENTE" ? " · creato dall'agente" : ""))); const s = el("div"); s.append(badge(o.stato, o.stato)); if (o.in_ritardo) { s.append(document.createTextNode(" "), badge("in ritardo", "ritardo")); }
+        return [n, DATA(o.data_consegna_prevista), s, `${fmt(o.ricevuto)}/${fmt(o.ordinato)}`]; }), "Nessun ordine aperto."));
+  } else {
+    p.append(tabella([["Quando"], ["Articolo"], ["Qtà", 1], ["Note"]],
+      m.movimenti.map((x) => { const q = el("span", null, (x.quantita > 0 ? "+" : "") + fmt(x.quantita)); const n = el("div"); n.append(el("div", null, x.tipo.toLowerCase() + (x.origine === "AGENTE" ? " · agente" : "")), el("div", "sotto", [x.riferimento, x.causale].filter(Boolean).join(" · ")));
+        return [new Date(x.data_ora).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }), el("span", "cod", x.articolo_codice), q, n]; }), "Nessun movimento."));
+  }
+}
+async function caricaMagazzino() { const r = await api("/api/magazzino"); datiMagazzino = r.ok ? r.dati : null; disegnaPannello(); }
+
+/* ------------------------------------------------------------------ avvio */
+async function avvia() {
+  const cfg = (await api("/api/config")).dati; const f = $("fornitore");
+  (cfg.fornitori || []).forEach((x) => { const o = el("option", null, x.nome + (x.pronto ? "" : " (manca la chiave)")); o.value = x.nome; o.dataset.modello = x.modello; o.disabled = !x.pronto; f.append(o); });
+  const cambia = () => { $("modello").placeholder = (f.selectedOptions[0] || {}).dataset?.modello || ""; }; f.onchange = cambia; cambia();
+  $("nuova").onclick = nuovaSessione; $("azzera").onclick = azzera; $("invio").onsubmit = invia;
+  $("testo").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("invio").requestSubmit(); } });
+  $("testo").addEventListener("input", (e) => { e.target.style.height = "auto"; e.target.style.height = Math.min(e.target.scrollHeight, 140) + "px"; });
+  document.querySelectorAll(".tabs button").forEach((b) => b.onclick = () => { tab = b.dataset.tab; document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("attivo", x === b)); disegnaPannello(); });
+  svuotaConversazione(); await caricaMagazzino();
+  const s = (await api("/api/stato")).dati;   // se il browser viene ricaricato, riprende la sessione in corso
+  if (s.attiva) { aggiornaStato(s); document.querySelector("#conversazione .vuoto")?.remove(); ascolta(0); } else aggiornaStato(s);
+  if (!cfg.database_presente) avviso("Il database non esiste: premi «Azzera database» per generarlo.");
+}
+avvia();
+</script>
+</body>
+</html>

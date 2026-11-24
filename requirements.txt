@@ -1,3 +1,5 @@
 mcp>=2.3,<3
 pydantic>=2.7
 jsonschema>=4.18
+starlette>=0.37      # interfaccia web (già dipendenza di mcp)
+uvicorn>=0.30        # server dell'interfaccia web (già dipendenza di mcp)
