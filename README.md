@@ -215,6 +215,7 @@ tests/
   test_provider.py    test dei fornitori con un server HTTP locale finto
   test_scenari.py     test del lanciatore: agente ideale e comportamenti sbagliati
   test_gui.py         test dell'interfaccia web: server vero, flusso di eventi, conferme
+  test_docker.py      test dell'avvio nel contenitore e dei file Docker
 gui/
   app.py              API e flusso di eventi (SSE), pannello magazzino, azzeramento del database
   sessione.py         sessione: agente, registro e conferme date dal browser
