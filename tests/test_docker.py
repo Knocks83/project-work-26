@@ -51,7 +51,7 @@ class TestFileDocker(unittest.TestCase):
 
     def test_dockerignore_esclude_segreti_dati_e_log(self):
         voci = set(self.leggi(".dockerignore").split())
-        for voce in (".env", "logs/", "risultati/", "dati/", "data/*.db", ".git"):
+        for voce in (".env", "logs/", "risultati/", "data/*.db", ".git"):
             self.assertIn(voce, voci)
 
     @unittest.skipIf(yaml is None, "PyYAML non installato")
@@ -62,7 +62,7 @@ class TestFileDocker(unittest.TestCase):
         self.assertRegex(app["environment"]["OLLAMA_HOST"], r"^\$\{OLLAMA_HOST:-http://host\.docker\.internal:11434\}$")
         self.assertIn("host.docker.internal:host-gateway", app["extra_hosts"])
         self.assertEqual(app["ports"], ["8000:8000"])           # nessun filtro sull'indirizzo di origine
-        self.assertIn("./dati:/data", app["volumes"])           # il database sta nella cartella del progetto
+        self.assertIn("./data:/data", app["volumes"])           # stessa cartella del database usato senza Docker
         self.assertNotIn("volumes", c)                          # nessun volume Docker con nome
         # la chiave di Groq arriva dall'ambiente/.env, mai scritta nel file
         self.assertRegex(app["environment"]["GROQ_API_KEY"], r"^\$\{GROQ_API_KEY(:-)?\}$")

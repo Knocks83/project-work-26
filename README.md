@@ -20,10 +20,10 @@ giacenze, scorte e ordini fornitore in linguaggio naturale.
 | 2 | Server MCP (9 tool: 5 di lettura, 4 di scrittura), test e documentazione | ✅ completata |
 | 3 | Harness agentico (ciclo, limiti, errori, conferme, log), provato con un modello simulato | ✅ completata |
 | 4 | Astrazione dal fornitore del modello: Ollama (`qwen3.5:4b`) e Groq, comando da terminale | ✅ completata |
-| 5 | 14 scenari di collaudo con verifiche automatiche e registri | ✅ lanciatore pronto, esecuzioni sui modelli reali in corso |
+| 5 | 14 scenari di collaudo con verifiche automatiche e registri | ✅ completata |
 | 6 | Diagrammi UML (casi d'uso, classi, sequenza) | ✅ |
 | 7 | Interfaccia grafica web per l'harness (`python -m gui`) | ✅ |
-| 8 | Dockerizzazione dell'applicazione (Ollama esterno) | ✅ file pronti, da provare con Docker |
+| 8 | Dockerizzazione dell'applicazione (Ollama esterno) | ✅ completata |
 | 9 | Rapporto | ⏳ |
 
 ## Requisiti
@@ -145,10 +145,12 @@ Se `OLLAMA_HOST` non è impostato, l'app cerca Ollama sul computer che ospita Do
 (variabile `OLLAMA_HOST=0.0.0.0` lato Ollama). Il modello si sceglie dall'interfaccia (predefinito `qwen3.5:4b`) e
 va già scaricato sul server Ollama (`ollama pull qwen3.5:4b`).
 
-Al primo avvio l'app genera il database con il seed in `./dati/magazzino.db`. Le cartelle `./dati`, `./logs` e
+Al primo avvio l'app genera il database con il seed in `./data/magazzino.db`, la stessa cartella e lo stesso file
+usati senza Docker (`python -m backend.seed`, `python -m gui`): il database si può quindi usare con o senza Docker
+senza copiarlo, ma non da due modi insieme. Le cartelle `./data`, `./logs` e
 `./risultati` sono montate dal computer, quindi database, registri JSON Lines ed esiti degli scenari restano nel
 progetto e sopravvivono al riavvio (su Linux i file creati dal contenitore appartengono a root). Per ripartire da
-dati nuovi si usa il pulsante "azzera database" della GUI oppure si cancella `./dati/magazzino.db`.
+dati nuovi si usa il pulsante "azzera database" della GUI oppure si cancella `./data/magazzino.db`.
 
 ```bash
 docker compose run --rm app python -m unittest discover tests          # test dentro il contenitore

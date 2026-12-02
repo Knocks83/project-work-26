@@ -19,6 +19,6 @@ services:
     ports:
       - "8000:8000"                        # l'interfaccia non ha autenticazione: espone la porta solo in reti fidate
     volumes:
-      - ./dati:/data                      # database SQLite, nella cartella del progetto
+      - ./data:/data                      # database SQLite: la stessa cartella usata senza Docker
       - ./logs:/app/logs                  # registri JSON Lines delle sessioni
       - ./risultati:/app/risultati        # esiti degli scenari di collaudo
