@@ -111,8 +111,8 @@ async def _genera(db: Path) -> str:
         "> Generato automaticamente da `python -m scripts.genera_doc_tool` leggendo il server in esecuzione: "
         "nomi, descrizioni, annotazioni e schemi sono quelli reali. Gli esempi sono chiamate eseguite su un database "
         "di prova con data di riferimento 2026-11-06.\n",
-        "Il server usa il trasporto **stdio** (`python -m mcp_server`) ed espone 8 tool. L'annotazione `readOnlyHint` "
-        "distingue i 5 tool di lettura dai 3 che scrivono: l'harness chiede conferma all'operatore per questi ultimi.\n",
+        "Il server usa il trasporto **stdio** (`python -m mcp_server`) ed espone 9 tool. L'annotazione `readOnlyHint` "
+        "distingue i 5 tool di lettura dai 4 che scrivono: l'harness chiede conferma all'operatore per questi ultimi.\n",
     ]
     errori_testo: dict[str, str] = {}
     async with Client(parametri) as client:

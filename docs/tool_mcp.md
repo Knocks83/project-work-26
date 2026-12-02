@@ -2,7 +2,7 @@
 
 > Generato automaticamente da `python -m scripts.genera_doc_tool` leggendo il server in esecuzione: nomi, descrizioni, annotazioni e schemi sono quelli reali. Gli esempi sono chiamate eseguite su un database di prova con data di riferimento 2026-11-06.
 
-Il server usa il trasporto **stdio** (`python -m mcp_server`) ed espone 8 tool. L'annotazione `readOnlyHint` distingue i 5 tool di lettura dai 3 che scrivono: l'harness chiede conferma all'operatore per questi ultimi.
+Il server usa il trasporto **stdio** (`python -m mcp_server`) ed espone 9 tool. L'annotazione `readOnlyHint` distingue i 5 tool di lettura dai 4 che scrivono: l'harness chiede conferma all'operatore per questi ultimi.
 
 | Tool | Tipo | Scrive | Descrizione sintetica |
 | --- | --- | --- | --- |
@@ -410,8 +410,8 @@ Risposta:
 {
   "numero": "OF-2026-0182",
   "fornitore": "Tirrenica Distribuzione Elettrica S.p.A.",
-  "data_emissione": "2026-11-24",
-  "data_consegna_prevista": "2026-11-27",
+  "data_emissione": "2026-11-28",
+  "data_consegna_prevista": "2026-12-01",
   "stato": "INVIATO",
   "in_ritardo": false,
   "note": "Riordino magnetotermici",
