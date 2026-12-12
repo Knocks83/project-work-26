@@ -5,6 +5,8 @@
 Project Work PW 26 – *Integrazione di AI agent nel sistema informativo di un'impresa*
 (CdS Informatica per le Aziende Digitali, L-31).
 
+> Video Demo: https://youtu.be/z39oioHXm74
+
 Un distributore di materiale elettrico **fittizio** espone il proprio sistema di magazzino
 tramite un server MCP; un harness agentico permette agli operatori di consultare e aggiornare
 giacenze, scorte e ordini fornitore in linguaggio naturale.
