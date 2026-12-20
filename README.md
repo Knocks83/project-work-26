@@ -18,15 +18,15 @@ giacenze, scorte e ordini fornitore in linguaggio naturale.
 
 | Fase | Contenuto | Stato |
 |---|---|---|
-| 1 | Contesto, schema ER, base dati e dati sintetici | ✅ completata |
-| 2 | Server MCP (9 tool: 5 di lettura, 4 di scrittura), test e documentazione | ✅ completata |
-| 3 | Harness agentico (ciclo, limiti, errori, conferme, log), provato con un modello simulato | ✅ completata |
-| 4 | Astrazione dal fornitore del modello: Ollama (`qwen3.5:4b`) e Groq, comando da terminale | ✅ completata |
-| 5 | 14 scenari di collaudo con verifiche automatiche e registri | ✅ completata |
+| 1 | Contesto, schema ER, base dati e dati sintetici | ✅ |
+| 2 | Server MCP (9 tool: 5 di lettura, 4 di scrittura), test e documentazione | ✅ |
+| 3 | Harness agentico (ciclo, limiti, errori, conferme, log), provato con un modello simulato | ✅ |
+| 4 | Astrazione dal fornitore del modello: Ollama (`qwen3.5:4b`) e Groq, comando da terminale | ✅ |
+| 5 | 14 scenari di collaudo con verifiche automatiche e registri | ✅ |
 | 6 | Diagrammi UML (casi d'uso, classi, sequenza) | ✅ |
 | 7 | Interfaccia grafica web per l'harness (`python -m gui`) | ✅ |
-| 8 | Dockerizzazione dell'applicazione (Ollama esterno) | ✅ completata |
-| 9 | Rapporto | ⏳ |
+| 8 | Dockerizzazione dell'applicazione (Ollama esterno) | ✅ |
+| 9 | Rapporto | ✅ |
 
 ## Requisiti
 
